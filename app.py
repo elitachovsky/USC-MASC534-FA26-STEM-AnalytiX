@@ -25,4 +25,4 @@ Use the pages in the sidebar:
 | 6. Literature and Artifacts | Published atomic resolution studies, reexamined with the simulator | |
 """
 )
-st.info("Pages 4 to 6 are under construction.")
+st.info("Pages 5 and 6 are under construction.")
