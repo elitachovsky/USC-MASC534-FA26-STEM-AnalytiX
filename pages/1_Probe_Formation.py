@@ -4,6 +4,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from stemx.probe import wavelength_pm, probe_terms_nm, probe_diameter_nm, optimum_alpha_mrad
+from stemx import ui
 
 st.set_page_config(page_title="Probe Formation", layout="wide")
 st.title("1. Probe Formation")
@@ -20,20 +21,26 @@ PRESETS = {
 
 with st.sidebar:
     st.header("Microscope")
-    preset = st.selectbox("Starting point", list(PRESETS))
+    preset = st.selectbox("Starting point", list(PRESETS), key="p1_preset",
+                          on_change=lambda: ui.set_shared("E0", PRESETS[st.session_state["p1_preset"]]["V"]))
     p = PRESETS[preset]
-    V = st.slider("Accelerating voltage V (kV)", 60, 300, p["V"], step=20)
+    V = ui.beam_energy("Accelerating voltage V (kV)")
     Cs = st.number_input("Cs (mm)", 0.0, 5.0, p["Cs"], step=0.001, format="%.3f")
     Cc = st.number_input("Cc (mm)", 0.0, 5.0, p["Cc"], step=0.1)
     dE = st.number_input("Energy spread dE (eV)", 0.0, 2.0, p["dE"], step=0.05)
     dsrc = st.number_input("Demagnified source size (nm)", 0.0, 0.5, p["dsrc"], step=0.01)
     st.caption("Preset values are typical order of magnitude choices, not a specific instrument.")
+    ui.shared_note()
 
 a_opt, d_min = optimum_alpha_mrad(V, Cs, Cc, dE, dsrc)
 c1, c2, c3 = st.columns(3)
 c1.metric("Wavelength", f"{wavelength_pm(V):.3f} pm")
 c2.metric("Optimum convergence semiangle", f"{a_opt:.1f} mrad")
 c3.metric("Minimum probe diameter", f"{d_min * 10:.2f} Å")
+if st.button(f"Use this {d_min * 10:.2f} Å probe on pages 2 to 5", type="primary"):
+    ui.set_shared("probe_A", round(d_min * 10, 2))
+    st.success(f"Probe set to {d_min * 10:.2f} Å on every page.")
+st.caption(f"Probe currently used on other pages: {ui.get_shared('probe_A'):.2f} Å")
 
 alpha = np.linspace(1, 60, 400)
 terms = probe_terms_nm(alpha, V, Cs, Cc, dE, dsrc)

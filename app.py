@@ -21,8 +21,10 @@ Use the pages in the sidebar:
 | 2. Spatial Resolution | Beam broadening and EELS delocalization | (3), (4) |
 | 3. EDS | Cliff Lorimer and zeta factor quantification, detection limits | (5), (6), (9) |
 | 4. EELS | Log ratio thickness, edge quantification, detection limits | (7), (8), (9) |
-| 5. Map Simulator | Atomic column maps for preset materials with switchable artifacts | all |
-| 6. Literature and Artifacts | Published atomic resolution studies, reexamined with the simulator | |
+| 5. Map Simulator | Atomic column maps with switchable artifacts; click a pixel for its spectrum; animate thickness; compare two conditions | all |
+| 6. Literature and Artifacts | Step by step checker: could artifacts alone explain a published claim? Builds a literature table | all |
+
+**Shared settings.** Beam energy, probe size and thickness carry across pages. On page 1, press
+*Use this probe* to send the optimum probe to every other page.
 """
 )
-st.info("Page 6 is under construction.")

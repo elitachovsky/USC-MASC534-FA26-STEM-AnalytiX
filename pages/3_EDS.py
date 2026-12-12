@@ -6,6 +6,7 @@ import streamlit as st
 
 from stemx import eds
 from stemx.scattering import beam_broadening_b90_nm, eds_resolution_nm
+from stemx import ui
 
 st.set_page_config(page_title="EDS", layout="wide")
 st.title("3. EDS Quantification and Detection Limits")
@@ -27,13 +28,14 @@ with st.sidebar:
     name = st.selectbox("Material", list(PRESETS))
     wt0, rho0 = PRESETS[name]
     rho = st.number_input("Density ρ (g/cm³)", 1.0, 25.0, rho0, step=0.01)
-    t = st.slider("Thickness t (nm)", 5, 200, 50, step=5)
+    t = ui.thickness()
     st.header("Acquisition")
     I_pA = st.slider("Probe current (pA)", 10, 1000, 100, step=10)
     dwell = st.select_slider("Live time per analysis point (s)",
                              [0.001, 0.01, 0.1, 1.0, 10.0, 60.0], value=1.0)
-    d_p = st.number_input("Probe diameter (Å)", 0.3, 50.0, 1.3, step=0.1) / 10
-    E0 = st.select_slider("Beam energy (keV)", [80, 100, 120, 200, 300], value=200)
+    d_p = ui.probe() / 10
+    E0 = ui.beam_energy()
+    ui.shared_note()
     st.header("Detector")
     zeta0 = st.number_input("Default ζ factor (kg m⁻² e/photon)", 50.0, 5000.0, 250.0, step=10.0)
     eff = st.slider("Collection efficiency relative to the ζ reference detector", 0.25, 4.0, 1.0, step=0.25)

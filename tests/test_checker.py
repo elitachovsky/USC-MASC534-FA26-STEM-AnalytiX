@@ -1,0 +1,18 @@
+"""Validation checks for the paper checker."""
+from stemx import checker
+
+
+def test_tiny_claim_on_thick_sample_is_artifact():
+    v = checker.check_claim("SrTiO3 [001]", "Ti", "EELS", 40, 40, 1.0, 200, claim=5.0)
+    assert v.code in ("artifact", "below_floor")
+
+
+def test_huge_claim_is_real():
+    v = checker.check_claim("SrTiO3 [001]", "Ti", "EELS", 5, 5, 1.0, 200, claim=99.0)
+    assert v.code == "real"
+
+
+def test_band_ordering_and_thickness_range():
+    v = checker.check_claim("LaMnO3 / SrTiO3 interface [001]", "La", "EELS", 10, 50, 1.0, 200, claim=8.0)
+    assert v.floor <= v.lo <= v.hi
+    assert {t for t, *_ in v.table} == {10, 50}

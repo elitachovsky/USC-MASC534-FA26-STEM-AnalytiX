@@ -4,7 +4,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from stemx import eels
+from stemx import eels, ui
 
 st.set_page_config(page_title="EELS", layout="wide")
 st.title("4. EELS Quantification and Detection Limits")
@@ -18,9 +18,10 @@ with st.sidebar:
     st.header("Specimen")
     spec = st.selectbox("Specimen and edge", list(eels.SPECIMENS))
     p = eels.specimen_properties(spec)
-    t = st.slider("Thickness t (nm)", 5, 200, 40, step=5)
+    t = ui.thickness()
     st.header("Microscope and spectrometer")
-    E0 = st.select_slider("Beam energy E0 (keV)", [60, 80, 100, 120, 200, 300], value=200)
+    E0 = ui.beam_energy()
+    ui.shared_note()
     beta = st.slider("Collection semiangle β (mrad)", 5, 100, 20)
     delta = st.slider("Integration window Δ (eV)", 20, 200, 50, step=10)
     I_pA = st.slider("Probe current (pA)", 10, 1000, 100, step=10)

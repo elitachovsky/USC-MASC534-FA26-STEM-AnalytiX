@@ -6,6 +6,7 @@ import streamlit as st
 from stemx.scattering import (ELEMENTS, EDGES_EV, relativistic_factor, beam_broadening_b90_nm,
                               delocalization_constant_nm, delocalization_d50_nm,
                               eds_resolution_nm, eels_resolution_nm)
+from stemx import ui
 
 st.set_page_config(page_title="Spatial Resolution", layout="wide")
 st.title("2. Spatial Resolution")
@@ -20,9 +21,10 @@ with st.sidebar:
     st.header("Specimen and beam")
     el = st.selectbox("Material", list(ELEMENTS), index=list(ELEMENTS).index("Cu"))
     Z, A, rho = ELEMENTS[el]
-    E0 = st.select_slider("Beam energy E0 (keV)", [60, 80, 100, 120, 200, 300], value=200)
-    t = st.slider("Thickness t (nm)", 5, 200, 50, step=5)
-    d_p = st.number_input("Probe diameter d_p (Å), from page 1", 0.3, 50.0, 1.3, step=0.1) / 10
+    E0 = ui.beam_energy()
+    t = ui.thickness()
+    d_p = ui.probe() / 10
+    ui.shared_note()
     edge = st.selectbox("EELS edge", list(EDGES_EV), index=list(EDGES_EV).index("O K"))
     E_loss = EDGES_EV[edge]
     incl_b = st.checkbox("Include beam broadening in EELS resolution", True)

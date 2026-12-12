@@ -1,40 +1,39 @@
 """Page 5: atomic column EDS/EELS map simulator with switchable artifacts."""
 import numpy as np
 import plotly.graph_objects as go
-from plotly.subplots import make_subplots
 import streamlit as st
 
-from stemx import simulator as sim
+from stemx import simulator as sim, spectra, ui
 from stemx.scattering import beam_broadening_b90_nm, delocalization_d50_nm
 
 st.set_page_config(page_title="Map Simulator", layout="wide")
 st.title("5. Atomic Column Map Simulator")
-st.markdown("Simulate atomic resolution EDS and EELS maps and switch individual artifacts on and off, "
-            "to see which ones could change how a published map is interpreted.")
+st.markdown("Simulate atomic resolution EDS and EELS maps, switch artifacts on and off, click the map "
+            "to see the spectrum at that spot, and animate or compare conditions.")
 
-EDGE_EV = {"Sr": 1940, "Ti": 456, "O": 532, "La": 832, "Mn": 640}   # EELS edges used (Sr L, Ti L, O K, La M, Mn L)
+EDGE_EV = {"Sr": 1940, "Ti": 456, "O": 532, "La": 832, "Mn": 640}
 HOME = {"Sr": "A", "La": "A", "Ti": "B", "Mn": "B", "O": "O"}
 WRONG = {"A": "B", "B": "A", "O": "A"}
-# Mass weighted mean Z, A for SrTiO3, used for beam broadening
-ZBAR, ABAR, RHO = 26.0, 58.5, 5.12
+ZBAR, ABAR, RHO = 26.0, 58.5, 5.12     # mass weighted SrTiO3, used for beam broadening
 
 with st.sidebar:
     st.header("Material")
     preset = st.selectbox("Material system", sim.PRESETS)
-    element = st.selectbox("Element map", sim.ELEMENTS[preset],
-                           index=1 if preset.startswith("SrTiO3") else 0)
+    is_sto = preset.startswith("SrTiO3")
+    element = st.selectbox("Element map", sim.ELEMENTS[preset], index=1 if is_sto else 0)
     w_true = 0.0
-    if preset.startswith("LaMnO3"):
+    if not is_sto:
         w_true = st.slider("True intermixing width (unit cells, 0 = abrupt)", 0.0, 3.0, 0.0, step=0.25)
     st.header("Experiment")
     signal = st.radio("Signal", ["EELS", "EDS"], horizontal=True)
-    E0 = st.select_slider("Beam energy (keV)", [80, 100, 120, 200, 300], value=200)
-    t = st.slider("Thickness t (nm)", 2, 100, 20)
-    probe = st.slider("Probe FWHM (Å)", 0.5, 3.0, 1.0, step=0.1)
-    cpa = st.slider("Signal counts per atom (summed over all frames)",
-                    0.1, 50.0, 20.0 if signal == "EELS" else 3.0, step=0.1,
-                    help="Total counts generated per atom in the column, after summing drift "
-                         "corrected frames. EDS is typically several times lower than EELS.")
+    E0 = ui.beam_energy()
+    t = ui.thickness(max_value=100)
+    probe = ui.probe("Probe FWHM (Å)")
+    cpa = st.slider("Signal counts per atom (summed over frames)", 0.1, 50.0,
+                    20.0 if signal == "EELS" else 3.0, step=0.1,
+                    help="Total counts generated per atom in the column after summing drift corrected "
+                         "frames. EDS is typically several times lower than EELS.")
+    ui.shared_note()
     st.header("Artifacts")
     use_probe = st.checkbox("Finite probe size", True)
     use_deloc = st.checkbox("Delocalization (EELS)", True, disabled=signal != "EELS")
@@ -43,95 +42,204 @@ with st.sidebar:
     use_sp = st.checkbox("Spurious X rays (EDS)", True, disabled=signal != "EDS")
     sp = st.slider("Spurious fraction", 0.0, 0.5, 0.05, disabled=signal != "EDS" or not use_sp)
     use_noise = st.checkbox("Poisson noise", True)
+    smooth = st.checkbox("Smooth displayed maps (0.6 Å Gaussian)", True,
+                         help="Display only, as in most published maps. Metrics use unsmoothed data.")
     seed = st.number_input("Random seed", 0, 9999, 7)
 
-d50 = float(delocalization_d50_nm(EDGE_EV[element], min(E0, 200))) * 10   # A
-b90 = float(beam_broadening_b90_nm(ZBAR, ABAR, RHO, t, E0))               # nm
-c = sim.Conditions(signal=signal, t_nm=t, probe_fwhm=probe, deloc_fwhm=d50, b90_nm=b90,
-                   t_ch_nm=t_ch, spurious_frac=sp, counts_per_atom=cpa,
-                   use_probe=use_probe, use_deloc=use_deloc, use_channeling=use_ch,
-                   use_spurious=use_sp, use_noise=use_noise)
 
-nx = 12 if preset.startswith("LaMnO3") else 6
+def conditions(sig=signal, tt=t, pr=probe, ch=use_ch, noise=use_noise, el=element):
+    d50 = float(delocalization_d50_nm(EDGE_EV[el], min(E0, 200))) * 10
+    b90 = float(beam_broadening_b90_nm(ZBAR, ABAR, RHO, tt, E0))
+    counts = cpa if sig == signal else (20.0 if sig == "EELS" else 3.0)
+    return sim.Conditions(signal=sig, t_nm=tt, probe_fwhm=pr, deloc_fwhm=d50, b90_nm=b90, t_ch_nm=t_ch,
+                          spurious_frac=sp, counts_per_atom=counts, use_probe=use_probe,
+                          use_deloc=use_deloc, use_channeling=ch, use_spurious=use_sp, use_noise=noise)
+
+
+nx = 6 if is_sto else 12
 lat = sim.build_lattice(preset, nx=nx, ny=4, interface_width_uc=w_true)
-truth = sim.column_map(lat, element, c.pixel, t)
+home = HOME[element]
+kind = home if home != "O" else "A"
+
+
+def show(a):
+    """Display version of a map: optional light smoothing, then crop."""
+    if smooth:
+        from scipy.ndimage import gaussian_filter
+        a = gaussian_filter(a, (0.6 / 2.3548) / 0.2, mode="wrap")   # 0.6 A FWHM in pixels
+    return crop(a)
+
+
+def crop(a):
+    """Interface preset: the periodic edge is a second interface, so show the central half."""
+    if is_sto:
+        return a
+    W = a.shape[1]
+    return a[:, W // 4: 3 * W // 4]
+
+
+def metric_value(img):
+    if is_sto:
+        return 100 * sim.wrong_site_ratio(lat, img, 0.2, home, WRONG[home])
+    x, y = sim.interface_profile(lat, img, 0.2, kind)
+    return sim.width_10_90(x, y)
+
+
+def fmt(v):
+    return f"{v:.0f}%" if is_sto else f"{v:.1f} Å"
+
+
+METRIC_LABEL = f"{element} signal on wrong columns (%)" if is_sto else "Apparent interface width (Å)"
+if is_sto:
+    true_metric = 0.0
+else:
+    x_t, y_t = sim.interface_profile(lat, sim.column_map(lat, element, 0.2, t), 0.2, kind)
+    true_metric = sim.width_10_90(x_t, y_t)
+
+c = conditions()
 img = sim.simulate_map(lat, element, c, rng=int(seed))
 
 m = st.columns(4)
 m[0].metric("Cross talk fraction", f"{sim.crosstalk_fraction(t, t_ch) if use_ch else 0:.2f}")
-m[1].metric("b90 (Eq. 3)", f"{b90 * 10:.1f} Å")
-m[2].metric(f"d50 at {element} edge (Eq. 4)", f"{d50:.2f} Å" if signal == "EELS" else "n/a (EDS)")
+m[1].metric("b90 (Eq. 3)", f"{c.b90_nm * 10:.1f} Å")
+m[2].metric(f"d50 at {element} edge (Eq. 4)", f"{c.deloc_fwhm:.2f} Å" if signal == "EELS" else "n/a (EDS)")
+m[3].metric(METRIC_LABEL, fmt(metric_value(img)), None if is_sto else f"true {true_metric:.1f} Å",
+            delta_color="off")
 
-home = HOME[element]
-if preset.startswith("SrTiO3"):
-    wrong = WRONG[home]
-    r = sim.wrong_site_ratio(lat, img, c.pixel, home, wrong)
-    m[3].metric(f"{element} signal on {wrong} columns / {home} columns", f"{100 * r:.0f}%")
-else:
-    kind = home if home != "O" else "A"
-    x, yt = sim.interface_profile(lat, truth, c.pixel, kind)
-    x, ys = sim.interface_profile(lat, img, c.pixel, kind)
-    wt, ws = sim.width_10_90(x, yt), sim.width_10_90(x, ys)
-    m[3].metric("Interface width 10 to 90% (apparent vs true)", f"{ws:.1f} Å", f"true {wt:.1f} Å",
-                delta_color="off")
+tab_map, tab_anim, tab_ab, tab_sweep = st.tabs(
+    ["Map and spectrum", "Animate thickness", "Compare A / B", "Thickness sweep"])
 
-disp = sim.simulate_map(lat, element, sim.Conditions(probe_fwhm=0.4, use_deloc=False, use_channeling=False,
-                                                     use_spurious=False, use_noise=False, t_nm=t,
-                                                     counts_per_atom=1.0))
-if preset.startswith("LaMnO3"):
-    # periodic convolution makes the image edge a second interface; show the central half only
-    W = disp.shape[1]
-    sl = slice(W // 4, 3 * W // 4)
-    disp, img_show = disp[:, sl], img[:, sl]
-else:
-    img_show = img
-fig = make_subplots(rows=1, cols=2, subplot_titles=("True column occupancy", f"Simulated {signal} map"),
-                    horizontal_spacing=0.04)
-ext = dict(dx=c.pixel, dy=c.pixel)
-fig.add_trace(go.Heatmap(z=disp, colorscale="gray", showscale=False, **ext), 1, 1)
-fig.add_trace(go.Heatmap(z=img_show, colorscale="gray", showscale=False, **ext), 1, 2)
-for col in (1, 2):
-    fig.update_xaxes(title_text="x (Å)", row=1, col=col)
-    fig.update_yaxes(scaleanchor=f"x{'' if col == 1 else col}", showticklabels=col == 1, row=1, col=col)
-fig.update_layout(height=320 if nx > 6 else 360, margin=dict(t=40, b=10), template="simple_white")
-st.plotly_chart(fig, width="stretch")
+# ---------------- Map and spectrum ----------------
+with tab_map:
+    shown = show(img)
+    H, W = shown.shape
+    if "pick" not in st.session_state:
+        st.session_state.pick = (W // 2, H // 2)
+    sel = st.session_state.get("map_click")
+    try:
+        pts = sel["selection"]["points"] if sel else []
+    except (KeyError, TypeError):
+        pts = []
+    if pts:
+        st.session_state.pick = (int(round(pts[0]["x"] / 0.2)), int(round(pts[0]["y"] / 0.2)))
+    px, py = st.session_state.pick
+    px, py = min(max(px, 0), W - 1), min(max(py, 0), H - 1)
 
-st.subheader("How the artifact grows with thickness")
-ts = np.arange(2, 101, 4)
-fig2 = go.Figure()
-for sig in ["EELS", "EDS"]:
-    vals = []
-    for tt in ts:
-        cc = sim.Conditions(signal=sig, t_nm=tt, probe_fwhm=probe, deloc_fwhm=d50,
-                            b90_nm=float(beam_broadening_b90_nm(ZBAR, ABAR, RHO, tt, E0)), t_ch_nm=t_ch,
-                            use_probe=use_probe, use_deloc=use_deloc, use_channeling=use_ch,
-                            use_spurious=False, use_noise=False)
-        im = sim.simulate_map(lat, element, cc)
-        if preset.startswith("SrTiO3"):
-            vals.append(100 * sim.wrong_site_ratio(lat, im, c.pixel, home, WRONG[home]))
+    left, right = st.columns([1.1, 1])
+    with left:
+        fig = go.Figure(go.Heatmap(z=shown, dx=0.2, dy=0.2, colorscale="gray", showscale=False,
+                                   hovertemplate="x %{x:.1f} Å, y %{y:.1f} Å<br>%{z:.1f} counts<extra></extra>"))
+        gx, gy = np.meshgrid(np.arange(0, W, 2) * 0.2, np.arange(0, H, 2) * 0.2)
+        fig.add_trace(go.Scatter(x=gx.ravel(), y=gy.ravel(), mode="markers", hoverinfo="none",
+                                 marker=dict(size=7, opacity=0.01), showlegend=False))
+        fig.add_trace(go.Scatter(x=[px * 0.2], y=[py * 0.2], mode="markers", showlegend=False, hoverinfo="skip",
+                                 marker=dict(symbol="x-thin", size=16, line=dict(width=3, color="red"))))
+        fig.update_layout(title=f"Simulated {signal} map of {element}: click a spot", height=380,
+                          template="simple_white", margin=dict(t=40, b=10), dragmode=False,
+                          xaxis_title="x (Å)", yaxis=dict(scaleanchor="x", title="y (Å)"))
+        st.plotly_chart(fig, key="map_click", on_select="rerun", selection_mode="points", width="stretch")
+        st.caption("Click any point on the map; the red cross marks where the spectrum is taken.")
+    with right:
+        els = sim.ELEMENTS[preset]
+        vals = {el: float(crop(sim.simulate_map(lat, el, conditions(noise=False, el=el)))[py, px]) for el in els}
+        if signal == "EELS":
+            E, cts, comps = spectra.eels_spectrum(vals, rng=int(seed))
+            xlab, xr = "Energy loss (eV)", [300, 2050 if is_sto else 1000]
         else:
-            xx, yy = sim.interface_profile(lat, im, c.pixel, home if home != "O" else "A")
-            vals.append(sim.width_10_90(xx, yy))
-    fig2.add_trace(go.Scatter(x=ts, y=vals, name=sig))
-if preset.startswith("LaMnO3"):
-    fig2.add_hline(y=wt, line_dash="dot", annotation_text="true width")
-fig2.add_vline(x=t, line_dash="dot")
-fig2.update_layout(xaxis_title="Thickness t (nm)",
-                   yaxis_title=("Wrong site signal (%)" if preset.startswith("SrTiO3")
-                                else "Apparent interface width (Å)"),
-                   template="simple_white", height=380)
-st.plotly_chart(fig2, width="stretch")
+            E, cts, comps = spectra.eds_spectrum(vals, E0, sp if use_sp else 0.0, rng=int(seed))
+            xlab, xr = "X ray energy (keV)", [0, 16]
+        sf = go.Figure(go.Scatter(x=E, y=cts, mode="lines", line=dict(width=1)))
+        for lab, comp in comps.items():
+            pk = float(E[int(np.argmax(comp))])
+            sf.add_annotation(x=pk, y=float(cts[int(np.argmin(abs(E - pk)))]), text=lab, showarrow=True,
+                              arrowhead=0, ay=-30, font=dict(size=11))
+        sf.update_layout(title=f"Spectrum at x = {px * 0.2:.1f} Å, y = {py * 0.2:.1f} Å", height=380,
+                         xaxis_title=xlab, yaxis_title="Counts", xaxis_range=xr, template="simple_white",
+                         margin=dict(t=40, b=10), showlegend=False)
+        st.plotly_chart(sf, width="stretch")
+        tot = sum(v for v in vals.values() if v > 0) or 1.0
+        st.caption("Signal at this pixel: " + ", ".join(f"{el} {100 * v / tot:.0f}%" for el, v in vals.items() if v > 0)
+                   + ". On a pure column, other elements' share is cross talk from neighboring columns.")
+    st.caption("Spectra are schematic: simplified edge and line shapes that show which signals are present and "
+               "how strong, not for fitting.")
+
+# ---------------- Animate thickness ----------------
+with tab_anim:
+    st.markdown("Press **Play** to step thickness from 4 to 100 nm with the current artifact settings.")
+    ts = list(range(4, 101, 8))
+    frames = []
+    for tt in ts:
+        im = show(sim.simulate_map(lat, element, conditions(tt=tt), rng=int(seed)))
+        val = metric_value(sim.simulate_map(lat, element, conditions(tt=tt, noise=False)))
+        title = f"t = {tt} nm   |   {METRIC_LABEL}: {fmt(val)}"
+        frames.append(go.Frame(data=[go.Heatmap(z=im, dx=0.2, dy=0.2, colorscale="gray", showscale=False)],
+                               name=str(tt), layout=go.Layout(title_text=title)))
+    af = go.Figure(data=frames[0].data, frames=frames)
+    af.update_layout(
+        title=frames[0].layout.title.text, height=430, template="simple_white",
+        xaxis=dict(range=[0, im.shape[1] * 0.2], constrain="domain", title="x (Å)"),
+        yaxis=dict(range=[0, im.shape[0] * 0.2], scaleanchor="x", title="y (Å)"),
+        margin=dict(b=90),
+        updatemenus=[dict(type="buttons", x=0, y=-0.18, xanchor="left", direction="left", buttons=[
+            dict(label="▶ Play", method="animate",
+                 args=[None, dict(frame=dict(duration=600, redraw=True), fromcurrent=True)]),
+            dict(label="❚❚ Pause", method="animate",
+                 args=[[None], dict(frame=dict(duration=0, redraw=False), mode="immediate")])])],
+        sliders=[dict(currentvalue=dict(prefix="t (nm) = "), x=0.2, len=0.8, y=-0.1, steps=[
+            dict(label=str(tt), method="animate",
+                 args=[[str(tt)], dict(mode="immediate", frame=dict(duration=0, redraw=True))]) for tt in ts])])
+    st.plotly_chart(af, width="stretch")
+
+# ---------------- Compare A / B ----------------
+with tab_ab:
+    st.markdown("Set two conditions and compare them on the same material and element.")
+    out = []
+    ca, cb = st.columns(2)
+    for col, tag, dt in [(ca, "A", 10), (cb, "B", 60)]:
+        with col:
+            st.subheader(f"Condition {tag}")
+            s_ = st.radio("Signal", ["EELS", "EDS"], index=["EELS", "EDS"].index(signal), key=f"sig{tag}",
+                          horizontal=True)
+            t_ = st.slider("Thickness (nm)", 2, 100, dt, key=f"t{tag}")
+            p_ = st.slider("Probe FWHM (Å)", 0.5, 3.0, float(min(max(probe, 0.5), 3.0)), 0.1, key=f"p{tag}")
+            ch_ = st.checkbox("Channeling cross talk", True, key=f"ch{tag}")
+            im = sim.simulate_map(lat, element, conditions(sig=s_, tt=t_, pr=p_, ch=ch_), rng=int(seed))
+            val = metric_value(sim.simulate_map(lat, element, conditions(sig=s_, tt=t_, pr=p_, ch=ch_, noise=False)))
+            out.append(val)
+            f = go.Figure(go.Heatmap(z=show(im), dx=0.2, dy=0.2, colorscale="gray", showscale=False))
+            f.update_layout(height=300, template="simple_white", margin=dict(t=10, b=10), yaxis=dict(scaleanchor="x"))
+            st.plotly_chart(f, width="stretch", key=f"abfig{tag}")
+            st.metric(METRIC_LABEL, fmt(val))
+    diff = out[1] - out[0]
+    big = abs(diff) > (5 if is_sto else 1.0)
+    st.info(f"B minus A: {diff:+.1f}{'%' if is_sto else ' Å'}. "
+            + ("A difference this large could come from thickness or signal choice alone, so it should not be "
+               "read as a real difference in the material." if big else "The two conditions give similar results."))
+
+# ---------------- Thickness sweep ----------------
+with tab_sweep:
+    ts = np.arange(2, 101, 4)
+    fig2 = go.Figure()
+    for sig in ["EELS", "EDS"]:
+        vals_ = [metric_value(sim.simulate_map(lat, element, conditions(sig=sig, tt=int(tt), noise=False)))
+                 for tt in ts]
+        fig2.add_trace(go.Scatter(x=ts, y=vals_, name=sig))
+    if not is_sto:
+        fig2.add_hline(y=true_metric, line_dash="dot", annotation_text="true width")
+    fig2.add_vline(x=t, line_dash="dot")
+    fig2.update_layout(xaxis_title="Thickness t (nm)", yaxis_title=METRIC_LABEL, template="simple_white",
+                       height=400)
+    st.plotly_chart(fig2, width="stretch")
 
 st.markdown(
     """
-**How to use this for a published map.** Enter the paper's thickness, probe size and signal. If the
-simulated wrong site signal or apparent interface width at those conditions is comparable to what
-the paper attributes to antisite defects or intermixing, the claim cannot be separated from the
-artifact without further evidence (thickness series, simulation, or a complementary technique).
+**Using this for a published map.** Enter the paper's thickness, probe size and signal. If the simulated
+wrong site signal or apparent interface width is comparable to what the paper attributes to antisite
+defects or intermixing, the claim cannot be separated from the artifact without further evidence. Page 6
+runs this check as a step by step form.
 
-**Model limits.** Channeling is represented by one phenomenological length t_ch, not computed;
-real cross talk depends on zone axis, column composition and probe convergence, and needs multislice
-simulation (for example abTEM). With the 10 to 90% metric on discrete planes, an abrupt interface
-reads about 0.8 unit cells (3.1 Å) even with no artifacts; compare apparent with true, not with zero.
+**Model limits.** Channeling is one phenomenological length t_ch, not a multislice calculation (for
+example abTEM). An abrupt interface reads about 3.1 Å with the 10 to 90% metric even with no artifacts;
+compare apparent with true, not with zero.
 """
 )
