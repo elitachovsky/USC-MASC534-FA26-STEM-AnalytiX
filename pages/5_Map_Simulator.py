@@ -58,6 +58,20 @@ def conditions(sig=signal, tt=t, pr=probe, ch=use_ch, noise=use_noise, el=elemen
 
 nx = 6 if is_sto else 12
 lat = sim.build_lattice(preset, nx=nx, ny=4, interface_width_uc=w_true)
+
+
+@st.cache_data(max_entries=2000, show_spinner=False)
+def _cached_map(preset_, w_true_, element_, cond_items, rng):
+    lat_ = sim.build_lattice(preset_, nx=6 if preset_.startswith("SrTiO3") else 12, ny=4,
+                             interface_width_uc=w_true_)
+    return sim.simulate_map(lat_, element_, sim.Conditions(**dict(cond_items)), rng=rng)
+
+
+def cmap(el, cond, rng=None):
+    """Simulated map, cached: revisiting a setting is instant."""
+    from dataclasses import asdict
+    return _cached_map(preset, w_true, el, tuple(sorted(asdict(cond).items())),
+                       rng if cond.use_noise else None)
 home = HOME[element]
 kind = home if home != "O" else "A"
 
@@ -97,7 +111,7 @@ else:
     true_metric = sim.width_10_90(x_t, y_t)
 
 c = conditions()
-img = sim.simulate_map(lat, element, c, rng=int(seed))
+img = cmap(element, c, rng=int(seed))
 
 m = st.columns(4)
 m[0].metric("Cross talk fraction", f"{sim.crosstalk_fraction(t, t_ch) if use_ch else 0:.2f}")
@@ -106,11 +120,12 @@ m[2].metric(f"d50 at {element} edge (Eq. 4)", f"{c.deloc_fwhm:.2f} Å" if signal
 m[3].metric(METRIC_LABEL, fmt(metric_value(img)), None if is_sto else f"true {true_metric:.1f} Å",
             delta_color="off")
 
-tab_map, tab_anim, tab_ab, tab_sweep = st.tabs(
-    ["Map and spectrum", "Animate thickness", "Compare A / B", "Thickness sweep"])
+VIEWS = ["Map and spectrum", "Animate thickness", "Compare A / B", "Thickness sweep"]
+view = st.segmented_control("View", VIEWS, default=VIEWS[0], key="view") or VIEWS[0]
 
 # ---------------- Map and spectrum ----------------
-with tab_map:
+@st.fragment
+def map_view():
     shown = show(img)
     H, W = shown.shape
     if "pick" not in st.session_state:
@@ -141,7 +156,7 @@ with tab_map:
         st.caption("Click any point on the map; the red cross marks where the spectrum is taken.")
     with right:
         els = sim.ELEMENTS[preset]
-        vals = {el: float(crop(sim.simulate_map(lat, el, conditions(noise=False, el=el)))[py, px]) for el in els}
+        vals = {el: float(crop(cmap(el, conditions(noise=False, el=el)))[py, px]) for el in els}
         if signal == "EELS":
             E, cts, comps = spectra.eels_spectrum(vals, rng=int(seed))
             xlab, xr = "Energy loss (eV)", [300, 2050 if is_sto else 1000]
@@ -163,14 +178,18 @@ with tab_map:
     st.caption("Spectra are schematic: simplified edge and line shapes that show which signals are present and "
                "how strong, not for fitting.")
 
+
+if view == VIEWS[0]:
+    map_view()
+
 # ---------------- Animate thickness ----------------
-with tab_anim:
+if view == VIEWS[1]:
     st.markdown("Press **Play** to step thickness from 4 to 100 nm with the current artifact settings.")
     ts = list(range(4, 101, 8))
     frames = []
     for tt in ts:
-        im = show(sim.simulate_map(lat, element, conditions(tt=tt), rng=int(seed)))
-        val = metric_value(sim.simulate_map(lat, element, conditions(tt=tt, noise=False)))
+        im = show(cmap(element, conditions(tt=tt), rng=int(seed)))
+        val = metric_value(cmap(element, conditions(tt=tt, noise=False)))
         title = f"t = {tt} nm   |   {METRIC_LABEL}: {fmt(val)}"
         frames.append(go.Frame(data=[go.Heatmap(z=im, dx=0.2, dy=0.2, colorscale="gray", showscale=False)],
                                name=str(tt), layout=go.Layout(title_text=title)))
@@ -191,7 +210,8 @@ with tab_anim:
     st.plotly_chart(af, width="stretch")
 
 # ---------------- Compare A / B ----------------
-with tab_ab:
+@st.fragment
+def ab_view():
     st.markdown("Set two conditions and compare them on the same material and element.")
     out = []
     ca, cb = st.columns(2)
@@ -203,8 +223,8 @@ with tab_ab:
             t_ = st.slider("Thickness (nm)", 2, 100, dt, key=f"t{tag}")
             p_ = st.slider("Probe FWHM (Å)", 0.5, 3.0, float(min(max(probe, 0.5), 3.0)), 0.1, key=f"p{tag}")
             ch_ = st.checkbox("Channeling cross talk", True, key=f"ch{tag}")
-            im = sim.simulate_map(lat, element, conditions(sig=s_, tt=t_, pr=p_, ch=ch_), rng=int(seed))
-            val = metric_value(sim.simulate_map(lat, element, conditions(sig=s_, tt=t_, pr=p_, ch=ch_, noise=False)))
+            im = cmap(element, conditions(sig=s_, tt=t_, pr=p_, ch=ch_), rng=int(seed))
+            val = metric_value(cmap(element, conditions(sig=s_, tt=t_, pr=p_, ch=ch_, noise=False)))
             out.append(val)
             f = go.Figure(go.Heatmap(z=show(im), dx=0.2, dy=0.2, colorscale="gray", showscale=False))
             f.update_layout(height=300, template="simple_white", margin=dict(t=10, b=10), yaxis=dict(scaleanchor="x"))
@@ -216,12 +236,16 @@ with tab_ab:
             + ("A difference this large could come from thickness or signal choice alone, so it should not be "
                "read as a real difference in the material." if big else "The two conditions give similar results."))
 
+
+if view == VIEWS[2]:
+    ab_view()
+
 # ---------------- Thickness sweep ----------------
-with tab_sweep:
+if view == VIEWS[3]:
     ts = np.arange(2, 101, 4)
     fig2 = go.Figure()
     for sig in ["EELS", "EDS"]:
-        vals_ = [metric_value(sim.simulate_map(lat, element, conditions(sig=sig, tt=int(tt), noise=False)))
+        vals_ = [metric_value(cmap(element, conditions(sig=sig, tt=int(tt), noise=False)))
                  for tt in ts]
         fig2.add_trace(go.Scatter(x=ts, y=vals_, name=sig))
     if not is_sto:

@@ -170,19 +170,27 @@ def simulate_map(lat: Lattice, element: str, c: Conditions, rng=None) -> np.ndar
 
 # ---------- interpretation metrics ----------
 
+def _disk_offsets(radius: float, pixel: float):
+    r = int(np.ceil(radius / pixel))
+    dy, dx = np.mgrid[-r:r + 1, -r:r + 1]
+    keep = (dx * pixel) ** 2 + (dy * pixel) ** 2 <= radius**2
+    return dy[keep], dx[keep]
+
+
 def sample_at_columns(lat: Lattice, img: np.ndarray, pixel: float, kind: str, radius: float = 0.6):
-    """Mean signal within `radius` A of every column of a given kind ('A', 'B' or 'O')."""
+    """Summed signal within `radius` A of every column of a given kind ('A', 'B' or 'O').
+
+    Uses periodic indexing so columns at the image edge are sampled like any other,
+    and only touches the few pixels around each column (fast).
+    """
     ny, nx = img.shape
-    W, H = nx * pixel, ny * pixel
-    yy, xx = np.mgrid[0:ny, 0:nx] * pixel
+    oy, ox = _disk_offsets(radius, pixel)
     vals = []
     for x, y, _, k in lat.columns:
         if k != kind:
             continue
-        dx = (xx - x + W / 2) % W - W / 2   # periodic distances: every column sampled alike
-        dy = (yy - y + H / 2) % H - H / 2
-        m = dx**2 + dy**2 <= radius**2
-        vals.append((x, img[m].sum()))
+        cy, cx = int(round(y / pixel)), int(round(x / pixel))
+        vals.append((x, float(img[(cy + oy) % ny, (cx + ox) % nx].sum())))
     return vals
 
 
