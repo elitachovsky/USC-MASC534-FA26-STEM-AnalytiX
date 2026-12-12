@@ -4,7 +4,7 @@
 
 | Team member | GitHub username |
 | --- | --- |
-| Eli Tachovsky | TODO |
+| Eli Tachovsky | elitachovsky |
 | Haixin Zhou | TODO |
 
 Walkthrough video: TODO
@@ -24,7 +24,7 @@ Equations (1) to (9) and their variables, units and assumptions. TODO
 ### Installation
 
 ```bash
-git clone https://github.com/<owner>/USC-MASC534-FA26-STEM-AnalytiX.git
+git clone https://github.com/elitachovsky/USC-MASC534-FA26-STEM-AnalytiX.git
 cd USC-MASC534-FA26-STEM-AnalytiX
 pip install -r requirements.txt
 streamlit run app.py
