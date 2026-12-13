@@ -15,11 +15,21 @@ Effective point spread function (PSF), each part switchable:
                      the probe channels along the column it starts on, then
                      spreads to neighbors as it propagates, so f_ct is modeled
                      as 1 - exp(-t / t_ch). The channeling length t_ch is a
-                     user parameter (order 10 to 50 nm); a multislice code
-                     (for example abTEM) would be needed to compute it.
+                     user parameter. Default 50 nm reproduces the ~75% Sr Lα
+                     between-column background at 50 nm reported by Spurgeon,
+                     Du and Chambers, Microsc. Microanal. 23, 513 (2017). One
+                     t_ch for all elements is a simplification: that study shows
+                     heavier A-site columns cross talk more than Ti. A multislice
+                     code (for example abTEM) is needed to compute it properly.
                      The transferred part is spread with a Gaussian whose
                      FWHM is the larger of the nearest neighbor column
                      distance and the beam broadening b90 (Eq. 3) at mid thickness.
+    column spread    on zone axis the beam stays mostly on its column but still
+                     spreads slightly around it as it propagates; modeled as a
+                     Gaussian of FWHM f_col x b90(t), with f_col = 0.08 calibrated
+                     to measured Ti K column widths in SrTiO3 (0.26 nm at 17 nm,
+                     0.37 nm at 51 nm; Lu et al., Microsc. Microanal. 20, 1782 (2014)).
+                     Switched together with channeling.
     spurious signal  EDS only, uniform background as a fraction of the
                      mean signal (stray and grid generated X rays).
     noise            Poisson counting statistics.
@@ -107,7 +117,8 @@ class Conditions:
     probe_fwhm: float = 1.0         # A
     deloc_fwhm: float = 1.5         # A, EELS only
     b90_nm: float = 0.5             # beam broadening at full thickness, nm
-    t_ch_nm: float = 20.0           # channeling length
+    t_ch_nm: float = 50.0           # channeling length (reproduces ~75% Sr cross talk at 50 nm, Spurgeon et al. 2017)
+    col_spread_frac: float = 0.08   # on-column spread as a fraction of b90 (calibrated, Lu et al. 2014)
     spurious_frac: float = 0.05     # EDS only
     counts_per_atom: float = 2.0    # expected signal counts per atom under the probe
     use_probe: bool = True
@@ -154,6 +165,7 @@ def simulate_map(lat: Lattice, element: str, c: Conditions, rng=None) -> np.ndar
     if c.signal == "EELS" and c.use_deloc:
         local = local * _gauss_kernel_ft(truth.shape, c.pixel, c.deloc_fwhm)
     if c.use_channeling:
+        local = local * _gauss_kernel_ft(truth.shape, c.pixel, c.col_spread_frac * c.b90_nm * 10)
         f = crosstalk_fraction(c.t_nm, c.t_ch_nm)
         spread = max(lat.nn_distance(), 10 * c.b90_nm / 2 ** 1.5)  # b90 at mid thickness ~ b90 (1/2)^1.5
         K = (1 - f) * local + f * local * _gauss_kernel_ft(truth.shape, c.pixel, 2 * spread)

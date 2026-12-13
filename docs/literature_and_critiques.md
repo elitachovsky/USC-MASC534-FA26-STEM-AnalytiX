@@ -1,0 +1,65 @@
+# Literature Review and Artifact Critiques
+
+This document supports Module 6 of STEM-AnalytiX. It (1) groups published atomic resolution EDS and EELS studies by what they claim and which artifacts they address, (2) compares the simulator with published measurements, and (3) uses the simulator to examine two published interface claims. The full table, including the conditions used for each check, is in `data/literature.csv` and on page 6 of the app.
+
+## 1. Literature grouped by claim and artifact treatment
+
+| Group | Papers | Common finding | Artifact treatment |
+| --- | --- | --- | --- |
+| Interface intermixing claims (EELS) | Nakagawa et al. 2006 [1]; Muller et al. 2008 [2]; Chen et al. 2017 [3] | Polar perovskite interfaces are not chemically abrupt, and the A site and B site sublattices intermix by different amounts | Probe size subtracted [1]; Ti bonding used to separate interdiffusion from artifacts [2]; none stated in the text examined [3] |
+| Site occupancy claim (EDS) | Lu et al. 2014 [4] | Sm occupies both Sr and Ti sites in SrTiO3, preferably Sr | Thickness kept below 20 nm; Ti K preferred over Ti L |
+| Artifact studies | Spurgeon et al. 2017 [5]; Forbes et al. 2012 [6]; Oxley et al. 2007 [8] | Thickness, channeling, delocalization and thermal scattering produce signal on columns or planes that contain none of the element | Thickness series, multislice and thermal scattering simulation |
+| Quantification method | Kothleitner et al. 2014 [7] | Absolute scale agreement between experiment and quantum mechanical calculation | Off axis reference measurements and full simulation |
+| Demonstrations | Kimoto et al. 2007 [9]; D'Alfonso et al. 2010 [10] | Atomic column EELS and EDS mapping is possible | Not assessed here |
+
+**Similarity.** The three interface studies agree that the A site profile (La, Sr) is broader than the B site profile (Mn, Ti) [2, 3], and that some polar interfaces are rougher than others [1].
+
+**Discrepancy.** Spurgeon et al. [5] show that the same A site versus B site asymmetry appears for a perfectly abrupt interface: at 50 nm thickness, simulated A site widths (Sr 0.54 nm, La 0.60 nm) are 2 to 3 times the B site widths (Ti 0.26 nm, Cr 0.24 nm). An observed asymmetry is therefore not, by itself, evidence of asymmetric chemistry. Only Muller et al. [2] report an independent test (Ti bonding) that separates the two.
+
+**A second non chemical signal.** Forbes et al. [6] found more O K signal on Ti-O columns than on pure O columns in SrTiO3, although both contain the same density of O. A reader who took column intensity at face value would infer an O excess on the Ti-O sublattice.
+
+## 2. Comparison of the simulator with published measurements
+
+The channeling model has two free parameters: the channeling length t_ch, which sets the fraction of signal transferred to neighboring columns, and the on column spread, a fraction of the single scattering broadening b90. They were set using the measurements below (SrTiO3 [001], EDS, 200 kV).
+
+| Quantity | Published | Model | Agreement |
+| --- | --- | --- | --- |
+| Ti K column FWHM, 17 nm [4] | 0.26 nm | 0.18 to 0.19 nm (probe 1.8 to 2.2 Å) | Too narrow |
+| Ti K column FWHM, 51 nm [4] | 0.37 nm | 0.21 to 0.22 nm | Too narrow; widens with thickness, but less than measured |
+| Sr L between column background at 50 nm [5] | about 75% | 75% (t_ch = 50 nm) | Matches (used to set t_ch) |
+| Ti K between column background at 50 nm [5] | below 50% | 71% | Too high |
+
+**Interpretation.** One channeling length for every element cannot reproduce both datasets. The measurements show heavier A site columns (Sr, La) losing more signal to their neighbors than Ti columns do [5], which the model does not include. The two studies also used different probes (below 1.8 Å at 18.1 mrad [4]; about 1 Å at 27.5 mrad [5]) and different definitions of width and background. The model is therefore calibrated to the heavier A site signal, where artifacts are largest, and it overestimates cross talk for Ti. The paper checker tests t_ch = 30, 50 and 100 nm to span this uncertainty.
+
+## 3. Case critiques
+
+Neither paper reports specimen thickness, so both checks assume a plausible range of 10 to 40 nm. Widths are compared as 10 to 90% widths; conversions are stated for each case.
+
+### 3.1 Chen et al. 2017, LaMnO3/SrTiO3 [3]
+
+**Claim.** The B site interface is sharp to about 1 unit cell, while A site interdiffusion extends at least 2 to 3 unit cells (100 kV, probe about 1 Å, EELS).
+
+**Check.** Taking the A site width as 2.5 unit cells (9.8 Å), the artifact only prediction for La at 10 to 40 nm is 3.1 to 8.8 Å, and the checker returns "likely real". The B site claim (about 3.9 Å) lies inside the same band, close to the 3.1 Å artifact free floor, which is consistent with a sharp B site interface.
+
+**Comment.** The "likely real" result for the A site should not be accepted at face value. The simulator applies the same channeling to every element, whereas Spurgeon et al. [5] found A site artifact broadening 2 to 3 times larger than B site broadening at an abrupt interface. Scaling the A site band by that factor would bring the claim inside it. The reported pattern (broad A site, sharp B site) is the signature that this artifact produces, and the paper does not report thickness. The claim would be strengthened by (1) the specimen thickness from EELS log ratio, (2) a thickness series showing the A site width does not grow with t, and (3) a multislice simulation of the abrupt interface at the same conditions, as done in [5]. The magnetic and spectroscopic conclusions of [3] rest mainly on X ray absorption, so this comment concerns only the reported intermixing widths.
+
+### 3.2 Nakagawa et al. 2006, LaAlO3/SrTiO3 [1]
+
+**Claim.** The n type AlO2/LaO/TiO2 interface is about twice as rough as the p type AlO2/SrO/TiO2 interface, with error function roughness of 1.90 and 0.77 unit cells (200 kV, probe 0.2 nm, EELS).
+
+**Check.** Taking the fitted roughness as the standard deviation of an error function, the 10 to 90% widths are 2.563 x 1.90 x 3.905 Å = 19.0 Å (n type) and 7.7 Å (p type). The artifact only band for La at 10 to 40 nm with a 2 Å probe is 3.2 to 10.3 Å. The n type width is nearly twice the largest artifact prediction ("likely real"); the p type width lies inside the band ("inconclusive").
+
+**Comment.** The main conclusion, that the n type interface is rougher, appears robust: the n type width exceeds every artifact estimate, and if both interfaces were imaged in specimens of similar thickness, thickness related artifacts would affect both alike and could not create the difference. The absolute p type roughness, however, could be largely instrumental: the authors subtract the probe size but do not discuss beam broadening or channeling, and the A site caution above also applies. Reporting thickness and the uncorrected widths would let readers judge how much of the 0.77 unit cell roughness is chemical. One assumption here should be checked against the original figure: the caption labels for the two roughness values conflict with the text in the version examined.
+
+## References
+
+1. N. Nakagawa, H. Y. Hwang, and D. A. Muller, Nat. Mater. **5**, 204 (2006).
+2. D. A. Muller, L. Fitting Kourkoutis, M. Murfitt, J. H. Song, H. Y. Hwang, J. Silcox, N. Dellby, and O. L. Krivanek, Science **319**, 1073 (2008).
+3. Z. Chen, Z. Chen, Z. Q. Liu, M. E. Holtz, C. J. Li, X. R. Wang, et al., Phys. Rev. Lett. **119**, 156801 (2017).
+4. P. Lu, E. Romero, S. Lee, J. L. MacManus-Driscoll, and Q. Jia, Microsc. Microanal. **20**, 1782 (2014).
+5. S. R. Spurgeon, Y. Du, and S. A. Chambers, Microsc. Microanal. **23**, 513 (2017).
+6. B. D. Forbes, A. J. D'Alfonso, R. E. A. Williams, R. Srinivasan, H. L. Fraser, D. W. McComb, B. Freitag, D. O. Klenov, and L. J. Allen, Phys. Rev. B **86**, 024108 (2012).
+7. G. Kothleitner, M. J. Neish, N. R. Lugg, S. D. Findlay, W. Grogger, F. Hofer, and L. J. Allen, Phys. Rev. Lett. **112**, 085501 (2014).
+8. M. P. Oxley et al., Phys. Rev. B **76**, 064303 (2007). (Full author list to be added.)
+9. K. Kimoto, T. Asaka, T. Nagai, M. Saito, Y. Matsui, and K. Ishizuka, Nature **450**, 702 (2007).
+10. A. J. D'Alfonso, B. Freitag, D. Klenov, and L. J. Allen, Phys. Rev. B **81**, 100101 (2010).

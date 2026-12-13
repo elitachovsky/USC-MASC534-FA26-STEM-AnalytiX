@@ -1,5 +1,6 @@
 """Page 6: paper checker and literature table."""
 import io
+from pathlib import Path
 
 import pandas as pd
 import plotly.graph_objects as go
@@ -11,6 +12,65 @@ st.set_page_config(page_title="Literature and Artifacts", layout="wide")
 st.title("6. Literature and Artifacts")
 st.markdown("Check whether artifacts alone could explain a published atomic resolution EDS or EELS claim, "
             "then collect the results in a literature table.")
+
+LIT = pd.read_csv(Path(__file__).resolve().parents[1] / "data" / "literature.csv", dtype=str).fillna("")
+
+
+def load_into_checker(row):
+    """Prefill the checker with a curated paper's conditions and claim, then jump to the verdict."""
+    for k in [k for k in st.session_state.keys() if k.startswith("ck_")]:
+        del st.session_state[k]
+    lo, hi = int(float(row.check_t_lo)), int(float(row.check_t_hi))
+    st.session_state.update({
+        "sv_paper": row.citation, "sv_preset": row.check_preset, "sv_element": row.check_element,
+        "sv_signal": row.check_signal, "sv_known": "Yes, one value" if lo == hi else "No, give a plausible range",
+        "sv_t": lo, "sv_trange": (lo, hi), "sv_probe": float(row.check_probe_A), "sv_E0": int(float(row.check_E0)),
+        "sv_claim": float(row.check_claim), "sv_conclusion": row.claim_or_finding, "step": 4})
+
+
+st.subheader("Curated literature")
+st.caption("Atomic resolution EDS and EELS studies, grouped by what they claim and which artifacts they address. "
+           "Citations checked against publisher or indexing pages; fields left blank were not verified.")
+cats = sorted(LIT.category.unique())
+pick = st.multiselect("Show categories", cats, default=cats)
+view = LIT[LIT.category.isin(pick)]
+st.dataframe(view[["citation", "category", "technique", "material", "thickness_nm", "claim_or_finding",
+                   "artifacts_addressed"]].rename(columns={
+                       "citation": "Paper", "category": "Category", "technique": "Signal", "material": "Material",
+                       "thickness_nm": "Thickness (nm)", "claim_or_finding": "Claim or finding",
+                       "artifacts_addressed": "Artifacts addressed"}),
+             hide_index=True, width="stretch", height=300)
+
+import re
+SHORT = {r.id: f"{r.citation.split(',')[0].split(' ')[-1]} et al. {r.id[-4:]}" for r in LIT.itertuples()}
+
+
+def names(text):
+    """Replace internal ids (for example chen2017) with readable short references."""
+    return re.sub(r"\b([a-z']+\d{4})\b", lambda m: SHORT.get(m.group(1), m.group(1)), text)
+
+
+sel = st.selectbox("Look at one paper", LIT.id, format_func=lambda i: LIT.set_index("id").loc[i, "citation"])
+row = LIT.set_index("id").loc[sel]
+c1, c2 = st.columns([2, 1])
+with c1:
+    st.markdown(f"**{row.citation}**" + (f"  ·  [doi:{row.doi}](https://doi.org/{row.doi})" if row.doi else ""))
+    st.markdown(f"- **Claim or finding:** {row.claim_or_finding}\n- **Artifacts addressed:** {row.artifacts_addressed}")
+    if row.agrees_with:
+        st.markdown(f"- **Consistent with:** {names(row.agrees_with)}")
+    if row.conflicts_with:
+        st.markdown(f"- **In tension with:** {names(row.conflicts_with)}")
+    if row.check_notes:
+        st.caption(row.check_notes)
+with c2:
+    if row.check_preset:
+        st.button("Run this paper through the checker", type="primary", on_click=load_into_checker, args=(row,))
+        st.caption("Uses the conditions and assumptions listed on the left; you can edit them afterwards.")
+    else:
+        st.caption("No single quantitative claim to check; this paper is used as context or calibration.")
+
+st.divider()
+st.subheader("Paper checker")
 
 if "step" not in st.session_state:
     st.session_state.step = 1
@@ -158,8 +218,8 @@ else:
                          "Artifact only range": f"{v.lo:.1f} to {v.hi:.1f} {unit}",
                          "Verdict": title, "Paper's conclusion": f.get("ck_conclusion", "")})
         st.toast("Added to the literature table below.")
-    st.caption("Model limits: channeling is represented by a phenomenological length (10, 20 and 50 nm are "
-               "tested). The verdict says whether artifacts could explain the claim, not whether the paper is wrong.")
+    st.caption("Model limits: channeling is represented by a phenomenological length (30, 50 and 100 nm are "
+               "tested; 50 nm is calibrated to Spurgeon et al. 2017). The verdict says whether artifacts could explain the claim, not whether the paper is wrong.")
 
 st.divider()
 st.subheader("Literature table")

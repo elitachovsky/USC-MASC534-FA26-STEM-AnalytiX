@@ -38,7 +38,8 @@ with st.sidebar:
     use_probe = st.checkbox("Finite probe size", True)
     use_deloc = st.checkbox("Delocalization (EELS)", True, disabled=signal != "EELS")
     use_ch = st.checkbox("Channeling cross talk", True)
-    t_ch = st.slider("Channeling length t_ch (nm)", 5, 100, 20, disabled=not use_ch)
+    t_ch = st.slider("Channeling length t_ch (nm)", 5, 200, 50, disabled=not use_ch,
+                     help="Default 50 nm reproduces measured Sr cross talk in SrTiO3 at 50 nm (Spurgeon et al. 2017). Smaller means stronger cross talk.")
     use_sp = st.checkbox("Spurious X rays (EDS)", True, disabled=signal != "EDS")
     sp = st.slider("Spurious fraction", 0.0, 0.5, 0.05, disabled=signal != "EDS" or not use_sp)
     use_noise = st.checkbox("Poisson noise", True)

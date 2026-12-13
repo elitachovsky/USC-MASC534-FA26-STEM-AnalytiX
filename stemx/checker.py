@@ -24,7 +24,7 @@ EDGE_EV = {"Sr": 1940, "Ti": 456, "O": 532, "La": 832, "Mn": 640}
 HOME = {"Sr": "A", "La": "A", "Ti": "B", "Mn": "B", "O": "O"}
 WRONG = {"A": "B", "B": "A", "O": "A"}
 ZBAR, ABAR, RHO = 26.0, 58.5, 5.12
-T_CH_RANGE = (10.0, 20.0, 50.0)   # nm, plausible channeling lengths (phenomenological)
+T_CH_RANGE = (30.0, 50.0, 100.0)  # nm; 50 nm calibrated to Spurgeon et al. 2017, range spans the uncertainty
 
 
 @dataclass
@@ -85,6 +85,11 @@ def check_claim(preset, element, signal, t_lo, t_hi, probe_A, E0_keV, claim) -> 
         code, msg = "real", (f"The claimed {claim:.1f}{unit} exceeds every artifact only prediction "
                              f"({lo:.1f} to {hi:.1f}{unit}). Artifacts are unlikely to explain all of it, though "
                              "they may inflate the reported value.")
+    if HOME[element] == "A" and code in ("real", "partly"):
+        msg += (" Caution: this model uses one channeling length for every element, but measurements and "
+                "multislice simulations show A-site (La, Sr) signals broaden 2 to 3 times more than B-site "
+                "signals at an abrupt interface (Spurgeon, Du and Chambers, Microsc. Microanal. 23, 513 (2017)), "
+                "so the artifact band for this element is likely underestimated.")
     return Verdict(claim, lo, hi, floor, rows, code, msg)
 
 

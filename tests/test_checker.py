@@ -16,3 +16,10 @@ def test_band_ordering_and_thickness_range():
     v = checker.check_claim("LaMnO3 / SrTiO3 interface [001]", "La", "EELS", 10, 50, 1.0, 200, claim=8.0)
     assert v.floor <= v.lo <= v.hi
     assert {t for t, *_ in v.table} == {10, 50}
+
+
+def test_a_site_verdict_carries_caution():
+    v = checker.check_claim("LaMnO3 / SrTiO3 interface [001]", "La", "EELS", 10, 40, 1.0, 100, claim=9.8)
+    assert "A-site" in v.message
+    v = checker.check_claim("LaMnO3 / SrTiO3 interface [001]", "Mn", "EELS", 10, 40, 1.0, 100, claim=30.0)
+    assert "A-site" not in v.message
