@@ -319,8 +319,10 @@ Additional literature reviewed (Kothleitner et al. 2014, Oxley et al. 2007, Kimo
 
 ## Contributions
 
-* **Eli Tachovsky:** project lead; scope and physics choices; app design, testing and deployment; literature verification; video.
-* **Haixin Zhou:** TODO (please add).
+Both members contributed equally. The project scope, physical model choices, verification of equations and references, and the walkthrough video were shared.
+
+* **Eli Tachovsky:** app setup, testing and deployment; probe formation, spatial resolution and EDS modules; documentation.
+* **Haixin Zhou:** literature review and paper critiques; EELS, map simulator and paper checker modules; comparison with published measurements.
 
 ## Use of AI Tools
 
