@@ -18,8 +18,16 @@ def test_band_ordering_and_thickness_range():
     assert {t for t, *_ in v.table} == {10, 50}
 
 
-def test_a_site_verdict_carries_caution():
+def test_site_specific_notes():
     v = checker.check_claim("LaMnO3 / SrTiO3 interface [001]", "La", "EELS", 10, 40, 1.0, 100, claim=9.8)
-    assert "A-site" in v.message
+    assert "calibrated to A-site" in v.message
     v = checker.check_claim("LaMnO3 / SrTiO3 interface [001]", "Mn", "EELS", 10, 40, 1.0, 100, claim=30.0)
-    assert "A-site" not in v.message
+    assert "B-site columns broaden much less" in v.message
+
+
+def test_b_site_band_narrower_than_a_site():
+    # An abrupt interface should look broader on the A sublattice than on the B sublattice
+    a = checker.check_claim("LaMnO3 / SrTiO3 interface [001]", "La", "EELS", 40, 40, 1.0, 200, claim=5.0)
+    b = checker.check_claim("LaMnO3 / SrTiO3 interface [001]", "Mn", "EELS", 40, 40, 1.0, 200, claim=5.0)
+    assert b.hi < a.hi
+    assert all(r[2] <= r[3] for r in b.table)

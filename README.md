@@ -14,7 +14,7 @@
 
 ## Abstract
 
-Scanning transmission electron microscopy (STEM) combined with energy dispersive X ray spectroscopy (EDS) and electron energy loss spectroscopy (EELS) can map composition column by column. The resolution and sensitivity of such a map, however, are set less by the probe than by the specimen: elastic spreading, inelastic delocalization, channeling between neighboring columns and counting statistics. STEM-AnalytiX is an interactive tool that turns these physical processes into numbers an experimentalist can use. Six modules compute the probe size (Eqs. 1 and 2), beam broadening and delocalization (Eqs. 3 and 4), EDS and EELS quantification (Eqs. 5 to 8) and detection limits (Eq. 9), then combine them in an atomic column map simulator with switchable artifacts. The simulator's channeling parameters are calibrated against published SrTiO3 measurements (Lu et al. 2014; Spurgeon et al. 2017). A paper checker applies the simulator to published claims of interface intermixing; for example, it shows that a 9.8 Å A-site intermixing width reported at 100 kV is real if the specimen was thinner than about 25 nm, but could be entirely instrumental above about 35 nm, and the paper does not report thickness. All quantitative outputs are tested (38 automated tests) and the model's disagreements with experiment are reported in Sec. 3.
+Scanning transmission electron microscopy (STEM) combined with energy dispersive X ray spectroscopy (EDS) and electron energy loss spectroscopy (EELS) can map composition column by column. The resolution and sensitivity of such a map, however, are set less by the probe than by the specimen: elastic spreading, inelastic delocalization, channeling between neighboring columns and counting statistics. STEM-AnalytiX is an interactive tool that turns these physical processes into numbers an experimentalist can use. Six modules compute the probe size (Eqs. 1 and 2), beam broadening and delocalization (Eqs. 3 and 4), EDS and EELS quantification (Eqs. 5 to 8) and detection limits (Eq. 9), then combine them in an atomic column map simulator with switchable artifacts. The simulator's channeling parameters are calibrated against published SrTiO3 measurements (Lu et al. 2014; Spurgeon et al. 2017). A paper checker applies the simulator to published claims of interface intermixing; for example, it shows that a 9.8 Å A-site intermixing width reported at 100 kV is real if the specimen was thinner than about 25 nm, but could be entirely instrumental above about 35 nm, and the paper does not report thickness. All quantitative outputs are tested (39 automated tests), and both the agreement and the disagreements with experiment are shown live on a validation page (page 7) and in Sec. 3.
 
 ---
 
@@ -97,7 +97,7 @@ where $n_{X,j}$ is the occupancy of column $j$, $t/a$ the number of atoms per co
 | Probe | Gaussian, FWHM $d_p$ | Eq. (2) |
 | Delocalization (EELS) | Gaussian, FWHM $d_{50}$ | Eq. (4) |
 | On column spread | Gaussian, FWHM $0.08\,b_{90}$ | Calibrated to Lu et al. [14] |
-| Channeling cross talk | fraction $f_{ct} = 1 - e^{-t/t_{ch}}$ moved to a Gaussian of FWHM $\max(a\sqrt{2}/2,\ 0.5\,b_{90}(t/2))$ | $t_{ch}$ = 50 nm and 0.5 calibrated to Spurgeon et al. [15] |
+| Channeling cross talk | fraction $f_{ct} = 1 - e^{-t/t_{ch}}$ moved to a Gaussian of FWHM $\max(a\sqrt{2}/2,\ 0.5\,b_{90}(t/2))$ | $t_{ch}$ = 50 nm and 0.5 calibrated to A-site data of Spurgeon et al. [15]; in the paper checker, B-site excess scaled by 0.2 to 0.5 [15] |
 | Spurious X rays (EDS) | uniform background | user fraction |
 | Noise | Poisson | dose |
 
@@ -134,7 +134,7 @@ git clone https://github.com/elitachovsky/USC-MASC534-FA26-STEM-AnalytiX.git
 cd USC-MASC534-FA26-STEM-AnalytiX
 pip install -r requirements.txt
 streamlit run app.py          # opens http://localhost:8501
-pytest                        # runs the 38 validation tests
+pytest                        # runs the 39 validation tests
 python docs/make_figures.py   # regenerates every figure in this README
 ```
 
@@ -152,6 +152,7 @@ Beam energy, probe size and thickness are shared across pages; page 1 can send i
 | 4 EELS | specimen and edge, t, E0, β, Δ, current, time | λ_in, t/λ, simulated edge with background fit, N_k, detection limit, σ_k vs β |
 | 5 Map Simulator | material, element, signal, t, probe, counts, artifact switches | true and simulated maps; click a pixel for its spectrum; thickness animation; A/B comparison; artifact vs thickness |
 | 6 Literature and Artifacts | curated paper, or a paper's conditions and claim | verdict (artifact, inconclusive, likely real), artifact band, recommended checks; downloadable literature table |
+| 7 Validation | none | live analytical checks (Table I) and comparison with published measurements (Table II) |
 
 Seven worked examples with expected outputs are listed in [`data/presets/example_scenarios.csv`](data/presets/example_scenarios.csv).
 
@@ -167,9 +168,9 @@ Seven worked examples with expected outputs are listed in [`data/presets/example
 
 ```
 app.py                     home page
-pages/                     one page per module (1 to 6)
+pages/                     one page per module (1 to 6) and a validation page (7)
 stemx/                     physics core: probe, scattering, eds, eels, simulator, spectra, checker, ui
-tests/                     38 validation tests
+tests/                     39 validation tests
 data/literature.csv        curated literature with checker inputs
 data/presets/              example scenarios with expected outputs
 docs/                      figures, figure script, literature review and critiques
@@ -222,7 +223,7 @@ docs/                      figures, figure script, literature review and critiqu
 | Ti K between column background, 50 nm [15] | below 50% | 71% | too high |
 | Growth of La interface width, 28 to 75 nm [15] | about 1.8 nm, nearly fourfold | 1.7 nm, about sixfold | absolute growth matches (sets the 0.5 spread factor) |
 
-One channeling length for every element cannot reproduce all five numbers: the data show heavier A-site columns (Sr, La) cross talking more than Ti [15], which the model does not include. The model is calibrated to the A-site signals, where artifacts are largest, so it overestimates Ti cross talk. The two studies also used different probes and definitions of width. The paper checker therefore tests t_ch = 30, 50 and 100 nm to span the uncertainty.
+One channeling length for every element cannot reproduce all five numbers: the data show heavier A-site columns (Sr, La) cross talking more than Ti [15], which the model does not include. The model is calibrated to the A-site signals, where artifacts are largest, so it overestimates Ti cross talk. The paper checker therefore scales B-site (Ti, Mn) artifact predictions by 0.2 to 0.5, the ratio of B-site to A-site excess broadening in the multislice widths of [15] at 50 nm (Ti 0.26 and Cr 0.24 nm vs Sr 0.54 and La 0.60 nm, over a thin specimen floor of about 0.19 nm), and tests t_ch = 30, 50 and 100 nm to span the remaining uncertainty. The two studies also used different probes and definitions of width. Table II is computed live on page 7 of the app.
 
 ### 3.4 Artifacts in atomic column maps
 
@@ -242,7 +243,7 @@ Ten studies are grouped by claim and artifact treatment in page 6 and in [`docs/
 
 * **Similarity:** interface studies agree that A-site profiles are broader than B-site profiles [16, 17].
 * **Discrepancy:** the same asymmetry appears for a perfectly abrupt interface [15], so asymmetry alone does not prove asymmetric chemistry; only Muller et al. used an independent test (Ti bonding) [16].
-* **Chen et al. 2017 [17]** (A-site width 9.8 Å, 100 kV): inconclusive. Artifacts stay below 4 Å up to about 25 nm but reach the claim at about 35 nm (7.5 to 14.3 Å at 40 nm); thickness is not reported.
+* **Chen et al. 2017 [17]** (A-site width 9.8 Å, B-site about 3.9 Å, 100 kV): inconclusive. Artifacts stay below 4 Å up to about 25 nm, but at 40 nm an abrupt interface would appear 7.5 to 14.3 Å wide on the A sublattice and 4.0 to 8.8 Å on the B sublattice, the same broad A, sharp B pattern that is reported; thickness is not reported.
 * **Nakagawa et al. 2006 [18]** (n-type roughness, 19.0 Å): likely real, more than twice the largest artifact estimate (8.0 Å at 40 nm). The p-type value (7.7 Å) lies inside the artifact band.
 * **Forbes et al. 2012 [19]**: more O K signal on Ti-O columns than on pure O columns despite equal O density, a second non-chemical column signal.
 
@@ -252,7 +253,7 @@ Ten studies are grouped by claim and artifact treatment in page 6 and in [`docs/
 
 ### 4.1 Limitations
 
-1. **Channeling is parameterized, not computed.** Cross talk uses one length t_ch for every element and column type; Table II shows this overestimates Ti cross talk and underestimates Ti peak width growth. Verdicts from the paper checker say whether artifacts *could* explain a claim, not whether a paper is wrong.
+1. **Channeling is parameterized, not computed.** Cross talk uses one length t_ch, calibrated to A-site data, for every column; Table II shows this overestimates Ti cross talk and underestimates Ti peak width growth. The paper checker corrects B-site predictions with a literature based factor (0.2 to 0.5), but the map simulator does not. Verdicts from the paper checker say whether artifacts *could* explain a claim, not whether a paper is wrong.
 2. **Beam broadening** uses the single scattering Eq. (3), which is meant for amorphous specimens. On a zone axis it is scaled down by fitted factors (0.08 and 0.5).
 3. **EELS cross sections** use the dipole approximation with a hydrogenic like oscillator strength; absolute values may be off by tens of percent, and only K edges are quantified. L and M edges appear only schematically in the spectrum explorer.
 4. **EDS** has no absorption or fluorescence correction, and the default ζ (250 kg m⁻² e/photon, the order of a published Ga Kα value [13]) is the same for every line. Real ζ values are instrument and line specific and can be edited.

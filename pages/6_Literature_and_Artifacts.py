@@ -190,12 +190,19 @@ else:
              "below_floor": "Claim is smaller than the artifact free floor"}[v.code]
     box(f"**{title}.** {v.message}")
 
-    df = pd.DataFrame(v.table, columns=["Thickness (nm)", "Channeling length t_ch (nm)", f"Artifact only ({unit})"])
+    df = pd.DataFrame(v.table, columns=["t", "tch", "low", "high"])
+    banded = bool((df.high - df.low).abs().max() > 1e-9)
     fig = go.Figure()
-    for t_ in sorted(df["Thickness (nm)"].unique()):
-        d = df[df["Thickness (nm)"] == t_]
-        fig.add_trace(go.Scatter(x=d["Channeling length t_ch (nm)"], y=d[f"Artifact only ({unit})"],
-                                 mode="lines+markers", name=f"t = {t_} nm"))
+    for i, t_ in enumerate(sorted(df.t.unique())):
+        d = df[df.t == t_]
+        color = ["#1f77b4", "#ff7f0e", "#2ca02c"][i % 3]
+        if banded:   # B-site: show the 0.2 to 0.5 scaling range as a shaded band
+            fig.add_trace(go.Scatter(x=list(d.tch) + list(d.tch[::-1]), y=list(d.high) + list(d.low[::-1]),
+                                     fill="toself", fillcolor=color, opacity=0.25, line=dict(width=0),
+                                     name=f"t = {t_} nm (B-site range)", hoverinfo="skip"))
+        else:
+            fig.add_trace(go.Scatter(x=d.tch, y=d.low, mode="lines+markers", name=f"t = {t_} nm",
+                                     line=dict(color=color)))
     xs = [min(checker.T_CH_RANGE) * 0.9, max(checker.T_CH_RANGE) * 1.1]
     fig.add_trace(go.Scatter(x=xs, y=[v.claim] * 2, mode="lines", name="paper's claim",
                              line=dict(color="red", width=2.5)))
