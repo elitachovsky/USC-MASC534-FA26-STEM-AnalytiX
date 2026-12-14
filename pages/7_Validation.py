@@ -9,8 +9,8 @@ import streamlit as st
 
 from stemx import eds, eels, simulator as sim
 from stemx.probe import probe_diameter_nm, wavelength_pm
-from stemx.scattering import (ELEMENTS, beam_broadening_b90_nm, delocalization_constant_nm,
-                              relativistic_factor)
+from stemx.scattering import (ELEMENTS, EDGES_EV, beam_broadening_b90_nm, delocalization_constant_nm,
+                              delocalization_d50_nm, relativistic_factor)
 
 st.set_page_config(page_title="Validation", layout="wide")
 st.title("7. Validation")
@@ -51,6 +51,23 @@ def part_a():
     rows.append(("Cliff Lorimer and ζ factor, Eqs. (5) and (6)", "recover Fe 90 / Ni 10 wt% and ρt = 3.975e-4 kg/m² "
                  "from noise free counts", f"{100 * zq['Fe']:.1f} / {100 * zq['Ni']:.1f} wt%, ρt = {rho_t:.3e}",
                  MATCH if ok else OFF))
+    wt_sto = {"Sr": 0.477, "Ti": 0.261, "O": 0.262}
+    z_sto = {k: 250.0 for k in wt_sto}
+    mu_sto = {k: eds.DEFAULT_MU_OVER_RHO[k] for k in wt_sto}
+    I_sto = eds.expected_counts(wt_sto, 5.12, 80.0, dose, z_sto, mu_over_rho=mu_sto, takeoff_angle_deg=20.0)
+    zq_abs, rho_t_abs, af_sto = eds.zeta_quant_with_absorption(I_sto, z_sto, dose, mu_sto, takeoff_angle_deg=20.0)
+    ok_abs = (all(abs(zq_abs[k] - wt_sto[k]) < 1e-6 for k in wt_sto)
+              and abs(rho_t_abs - 5120 * 80e-9) < 1e-10 and af_sto["O"] < 0.90)
+    rows.append(("EDS self-absorption ζ inversion (SrTiO3, 80 nm)",
+                 "recover O = 26.2 wt% despite O K attenuation (A_abs < 0.90)",
+                 f"O = {100 * zq_abs['O']:.1f} wt%, A_abs(O) = {af_sto['O']:.3f}",
+                 MATCH if ok_abs else OFF))
+    d50_pl = float(delocalization_d50_nm(EDGES_EV["Si plasmon"], 200))
+    d50_ok = float(delocalization_d50_nm(EDGES_EV["O K"], 200))
+    rows.append(("Low-loss vs core-loss delocalization, Eq. (4)",
+                 "Si plasmon (16.7 eV) ~2.06 nm vs O K (532 eV) ~0.15 nm at 200 keV",
+                 f"{d50_pl:.2f} nm vs {d50_ok:.2f} nm",
+                 MATCH if abs(d50_pl - 17.0 / (16.7 ** 0.75)) < 1e-3 and d50_pl > 10 * d50_ok else OFF))
     S = eds.min_signal_for_snr(1000.0)
     rows.append(("Detection limit solution, Eq. (9)", "SNR = 3 at S_min", f"{float(eds.snr(S, 1000.0)):.3f}",
                  MATCH if abs(float(eds.snr(S, 1000.0)) - 3) < 1e-9 else OFF))
@@ -143,4 +160,27 @@ quantification.
 S. R. Spurgeon, Y. Du, and S. A. Chambers, Microsc. Microanal. 23, 513 (2017);
 R. F. Egerton and M. Watanabe, Micron 160, 103304 (2022).
 """
+)
+
+st.subheader("C. Model assumptions & breakdown regimes")
+st.markdown(
+    """
+- **Probe quadrature, Eq. (2):** Treats diffraction, spherical, chromatic, and source terms as independent Gaussian widths; neglects fifth-order aberrations ($C_5$), non-round astigmatism, and wave-optical probe tails.
+- **Beam broadening, Eq. (3):** Single-scattering Goldstein/Rutherford formula ($b_{90} \\propto t^{3/2}$) assumes amorphous/kinematic scattering; breaks down in thick foils (plural scattering) and along low-index crystal zone axes where **electron channeling** preserves column localization while inducing inter-column cross talk.
+- **Delocalization, Eq. (4):** Median $d_{50} \\approx C(E_0)/E^{3/4}$ summarizes long-range dipole Coulomb tails; core-loss edges ($E > 200\\text{ eV}$) approach atomic resolution whereas low-loss plasmons ($< 50\\text{ eV}$) blur over several nanometers.
+- **EDS & EELS quantification, Eqs. (5)–(9):** Pure Cliff–Lorimer breaks down once soft X-ray self-absorption makes $A_{\\mathrm{abs}} < 0.90$; EELS log-ratio quantification requires Fourier-log/Fourier-ratio deconvolution when $t/\\lambda_{\\mathrm{in}} > 0.5$–$1.0$; Malis (1988) $\\lambda_{\\mathrm{in}}$ differs from Iakoubovskii (2008) at large $\\beta$.
+"""
+)
+
+st.subheader("D. Competing nanoscale characterization techniques")
+st.dataframe(
+    pd.DataFrame({
+        "Technique": ["STEM EDS / EELS (this work)", "Atom probe tomography (APT)", "NanoSIMS", "SEM EDS", "XPS / AES"],
+        "Lateral resolution": ["Atomic columns (< 20–30 nm); ~1 nm general", "Sub-nm, 3D", "~50 nm", "~1 µm (> 10 kV)", "10 µm – 2 mm (XPS)"],
+        "Detection limit": ["~0.1% fractional (~1 wt% at 1 s)", "Isotopic, ~10 ppm 3D", "ppm to ppb", "~0.1 wt%", "0.01 – 1 at%"],
+        "Unique strength": ["Atomic resolution, ELNES bonding (EELS), light Z", "3D composition, all elements", "Trace & isotope imaging", "Bulk samples, simple prep", "Chemical state (top 1–10 nm)"],
+        "Main limitation": ["Thin foil required; channeling & broadening", "Destructive needle prep; field-evaporation artifacts", "Destructive; no atomic resolution", "Large interaction volume", "Surface-only, large area"],
+    }),
+    hide_index=True,
+    width="stretch",
 )

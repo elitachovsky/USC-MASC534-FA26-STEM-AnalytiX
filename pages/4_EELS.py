@@ -29,11 +29,14 @@ with st.sidebar:
     st.header("Model parameters")
     jr = st.number_input("Edge jump ratio (thin specimen)", 1.2, 20.0, 4.0, step=0.1)
     h = st.number_input("Background variance factor h", 1.0, 20.0, 5.0, step=0.5)
+    lam_malis = eels.mean_free_path_nm(p["Zeff"], E0, beta)
+    use_custom_lam = st.checkbox("Override λ_in (e.g., Iakoubovskii 2008)", False)
+    custom_lam = st.number_input("Custom λ_in (nm)", 10.0, 400.0, float(round(lam_malis, 1)), step=5.0) if use_custom_lam else None
     seed = st.number_input("Random seed", 0, 9999, 3)
 
 el = p["edge"]
 Z, A, E_K = eels.K_EDGES[el]
-lam = eels.mean_free_path_nm(p["Zeff"], E0, beta)
+lam = float(custom_lam) if (custom_lam and custom_lam > 0) else lam_malis
 t_lam = t / lam
 I_l = I_pA * 1e-12 * dwell / eels.E_CHARGE           # electrons through the spectrometer
 I0 = I_l * np.exp(-t_lam)                           # zero loss (Poisson inelastic scattering)
@@ -46,7 +49,8 @@ tab1, tab2, tab3 = st.tabs(["Thickness and spectrum", "Detection limits", "Cross
 
 with tab1:
     m = st.columns(4)
-    m[0].metric("λ_in (Malis)", f"{lam:.0f} nm")
+    m[0].metric("λ_in (Custom)" if use_custom_lam else "λ_in (Malis)", f"{lam:.1f} nm",
+                f"Malis: {lam_malis:.1f} nm" if use_custom_lam else None)
     m[1].metric("t/λ from Eq. (7)", f"{eels.log_ratio_thickness(I_l, I0):.2f}")
     m[2].metric(f"N ({el}) true", f"{N_true:.3g} cm⁻²")
     err = 100 * (q["N_cm2"] / N_true - 1)
@@ -62,10 +66,22 @@ with tab1:
     fig.add_vrect(x0=E_K - 85, x1=E_K - 5, opacity=0.08, line_width=0, annotation_text="fit window")
     fig.add_vrect(x0=E_K, x1=E_K + delta, opacity=0.15, line_width=0, annotation_text="Δ")
     fig.update_layout(xaxis_title="Energy loss (eV)", yaxis_title="Counts per eV",
-                      template="simple_white", height=430, title=f"{el} K edge at {E_K:.0f} eV, {spec}")
+                      template="simple_white", height=400, title=f"{el} K edge at {E_K:.0f} eV, {spec}")
     st.plotly_chart(fig, width="stretch")
     st.caption(f"Edge signal I_k = {q['I_k']:.3g}, background under window B = {q['B']:.3g}, "
                f"σ_k(β, Δ) = {q['sigma']:.3g} cm², SNR (Eq. 9) = {float(eels.snr(q['I_k'], q['B'], h)):.1f}.")
+
+    import math
+    n_orders = np.arange(0, 6)
+    p_orders = [math.exp(-t_lam) * (t_lam ** int(n)) / math.factorial(int(n)) for n in n_orders]
+    fig_p = go.Figure(data=[go.Bar(x=[f"n={n} (ZLP)" if n == 0 else f"n={n} plasmon" for n in n_orders], y=p_orders)])
+    fig_p.update_layout(
+        title=f"Poisson plural-scattering order distribution (t/λ = {t_lam:.2f}, P₀ = I₀/I_t = {p_orders[0]:.2f})",
+        yaxis_title="Fractional intensity P_n",
+        template="simple_white",
+        height=280,
+    )
+    st.plotly_chart(fig_p, width="stretch")
 
 with tab2:
     # Detection limit: scale the edge element down in a fixed matrix, background held fixed.

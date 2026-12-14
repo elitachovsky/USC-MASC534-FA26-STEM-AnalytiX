@@ -46,3 +46,39 @@ def test_mmf_improves_as_inverse_root_dose_when_background_dominates():
 def test_fluorescence_yield_increases_with_Z():
     w = eds.fluorescence_yield_K(np.array([8, 26, 79]))
     assert np.all(np.diff(w) > 0) and w[0] < 0.01 and w[-1] > 0.9
+
+
+def test_absorption_factor_thin_film_limit_and_attenuation():
+    assert eds.absorption_path_factor(0.0, 5.12, 100.0) == pytest.approx(1.0)
+    assert eds.absorption_path_factor(2800.0, 5.12, 0.0) == pytest.approx(1.0)
+    a_thin = eds.absorption_path_factor(2800.0, 5.12, 10.0, 20.0)
+    a_thick = eds.absorption_path_factor(2800.0, 5.12, 100.0, 20.0)
+    assert 0.0 < a_thick < 0.90 < a_thin < 1.0
+
+
+def test_zeta_quant_with_absorption_recovers_composition_and_thickness():
+    wt = {"Sr": 0.477, "Ti": 0.261, "O": 0.262}
+    zeta = {"Sr": 250.0, "Ti": 250.0, "O": 250.0}
+    mu = {k: eds.DEFAULT_MU_OVER_RHO[k] for k in wt}
+    dose = eds.electron_dose(100.0, 1.0)
+    I = eds.expected_counts(wt, 5.12, 80.0, dose, zeta, mu_over_rho=mu, takeoff_angle_deg=20.0)
+    cl = eds.cliff_lorimer(I, zeta, "Sr")
+    assert cl["O"] < wt["O"] - 0.02  # thin-film Cliff-Lorimer underestimates soft O K (~3 wt% error at 80 nm)
+    zq, rho_t, af = eds.zeta_quant_with_absorption(I, zeta, dose, mu, takeoff_angle_deg=20.0)
+    for k in wt:
+        assert zq[k] == pytest.approx(wt[k], abs=1e-6)
+    assert rho_t == pytest.approx(5120.0 * 80e-9, rel=1e-6)
+    assert af["O"] < 0.90
+
+
+def test_zeta_quant_with_absorption_matches_thin_film_when_mu_zero():
+    wt = {"Fe": 0.9, "Ni": 0.1}
+    zeta = {"Fe": 240.0, "Ni": 270.0}
+    dose = eds.electron_dose(100.0, 1.0)
+    I = eds.expected_counts(wt, 7.95, 50.0, dose, zeta)
+    zq0, rt0 = eds.zeta_quant(I, zeta, dose)
+    zq1, rt1, af = eds.zeta_quant_with_absorption(I, zeta, dose, {"Fe": 0.0, "Ni": 0.0})
+    for k in wt:
+        assert zq1[k] == pytest.approx(zq0[k])
+        assert af[k] == pytest.approx(1.0)
+    assert rt1 == pytest.approx(rt0)

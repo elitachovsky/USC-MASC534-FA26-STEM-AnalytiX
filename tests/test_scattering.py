@@ -2,9 +2,10 @@
 import numpy as np
 import pytest
 
-from stemx.scattering import (ELEMENTS, relativistic_factor, beam_broadening_b90_nm,
+from stemx.scattering import (ELEMENTS, EDGES_EV, relativistic_factor, beam_broadening_b90_nm,
                               delocalization_constant_nm, delocalization_d50_nm,
-                              eds_resolution_nm, eels_resolution_nm)
+                              eds_resolution_nm, eels_resolution_nm,
+                              is_single_scattering_valid, single_scattering_limit_nm)
 
 
 def test_relativistic_factor_matches_paper():
@@ -51,3 +52,10 @@ def test_eels_reduces_to_eds_rule_when_delocalization_zero():
     assert eels_resolution_nm(0.2, 0.0, 3.0) == pytest.approx(eds_resolution_nm(0.2, 3.0))
     # Delocalization always makes EELS resolution equal or worse
     assert eels_resolution_nm(0.2, 0.15, 3.0) >= eds_resolution_nm(0.2, 3.0)
+
+
+def test_single_scattering_limit_and_low_loss_delocalization():
+    assert single_scattering_limit_nm(14.0, 200.0) == pytest.approx(100.0)
+    assert is_single_scattering_valid(14.0, 50.0, 200.0) is True
+    assert is_single_scattering_valid(29.0, 100.0, 200.0) is False
+    assert delocalization_d50_nm(EDGES_EV["Si plasmon"], 200.0) > 10 * delocalization_d50_nm(EDGES_EV["O K"], 200.0)

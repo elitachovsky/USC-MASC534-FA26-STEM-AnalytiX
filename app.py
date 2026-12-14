@@ -24,7 +24,7 @@ Several published intermixing widths cannot be separated from this effect withou
 
 c1, c2, c3 = st.columns(3)
 c1.metric("Implemented equations", "12", help="Numbered as in the README")
-c2.metric("Automated validation tests", "39", help="Run with pytest")
+c2.metric("Automated validation tests", "44", help="Run with pytest")
 c3.metric("Published studies reviewed", "10", help="Page 6 and docs/literature_and_critiques.md")
 
 st.markdown(

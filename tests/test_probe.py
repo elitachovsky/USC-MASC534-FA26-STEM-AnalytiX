@@ -23,3 +23,10 @@ def test_correction_shrinks_probe_and_raises_optimum_angle():
     a_cor, d_cor = optimum_alpha_mrad(200, 0.001, 1.4, 0.7, 0.05)
     assert d_cor < d_unc
     assert a_cor > a_unc
+
+
+def test_zero_aberration_probe_approaches_source_monotonically():
+    alphas = np.array([5.0, 15.0, 30.0, 60.0])
+    d = probe_diameter_nm(alphas, 200, 0.0, 0.0, 0.0, 0.05)
+    assert np.all(np.diff(d) < 0)
+    assert d[-1] > 0.05 and d[-1] < 0.06

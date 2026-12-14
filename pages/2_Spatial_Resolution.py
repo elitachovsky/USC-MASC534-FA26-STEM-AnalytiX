@@ -5,7 +5,8 @@ import streamlit as st
 
 from stemx.scattering import (ELEMENTS, EDGES_EV, relativistic_factor, beam_broadening_b90_nm,
                               delocalization_constant_nm, delocalization_d50_nm,
-                              eds_resolution_nm, eels_resolution_nm)
+                              eds_resolution_nm, eels_resolution_nm,
+                              is_single_scattering_valid, single_scattering_limit_nm)
 from stemx import ui
 
 st.set_page_config(page_title="Spatial Resolution", layout="wide")
@@ -43,6 +44,12 @@ m[3].metric("EDS resolution (est.)", f"{R_eds:.2f} nm")
 m[4].metric("EELS resolution (est.)", f"{R_eels:.2f} nm")
 if extrap:
     st.warning(f"C = {C:.1f} nm at {E0} keV is extrapolated beyond the published 30 to 200 keV values.")
+if not is_single_scattering_valid(Z, t, E0):
+    t_lim = single_scattering_limit_nm(Z, E0)
+    st.warning(
+        f"Thickness t = {t} nm exceeds the thin-foil single-scattering heuristic (~{t_lim:.0f} nm for {el} at "
+        f"{E0} keV). Plural elastic scattering makes Eq. (3) b90 underestimate actual lateral tails in amorphous foils."
+    )
 
 left, right = st.columns(2)
 

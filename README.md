@@ -14,7 +14,7 @@
 
 ## Abstract
 
-Scanning transmission electron microscopy (STEM) combined with energy dispersive X ray spectroscopy (EDS) and electron energy loss spectroscopy (EELS) can map composition column by column. The resolution and sensitivity of such a map, however, are set less by the probe than by the specimen: elastic spreading, inelastic delocalization, channeling between neighboring columns and counting statistics. STEM-AnalytiX is an interactive tool that turns these physical processes into numbers an experimentalist can use. Six modules compute the probe size (Eqs. 1 and 2), beam broadening and delocalization (Eqs. 3 and 4), EDS and EELS quantification (Eqs. 5 to 8) and detection limits (Eq. 9), then combine them in an atomic column map simulator with switchable artifacts. The simulator's channeling parameters are calibrated against published SrTiO3 measurements (Lu et al. 2014; Spurgeon et al. 2017). A paper checker applies the simulator to published claims of interface intermixing; for example, it shows that a 9.8 Å A-site intermixing width reported at 100 kV is real if the specimen was thinner than about 25 nm, but could be entirely instrumental above about 35 nm, and the paper does not report thickness. All quantitative outputs are tested (39 automated tests), and both the agreement and the disagreements with experiment are shown live on a validation page (page 7) and in Sec. 3.
+Scanning transmission electron microscopy (STEM) combined with energy dispersive X ray spectroscopy (EDS) and electron energy loss spectroscopy (EELS) can map composition column by column. The resolution and sensitivity of such a map, however, are set less by the probe than by the specimen: elastic spreading, inelastic delocalization, channeling between neighboring columns and counting statistics. STEM-AnalytiX is an interactive tool that turns these physical processes into numbers an experimentalist can use. Six modules compute the probe size (Eqs. 1 and 2), beam broadening and delocalization (Eqs. 3 and 4), EDS and EELS quantification (Eqs. 5 to 8) and detection limits (Eq. 9), then combine them in an atomic column map simulator with switchable artifacts. The simulator's channeling parameters are calibrated against published SrTiO3 measurements (Lu et al. 2014; Spurgeon et al. 2017). A paper checker applies the simulator to published claims of interface intermixing; for example, it shows that a 9.8 Å A-site intermixing width reported at 100 kV is real if the specimen was thinner than about 25 nm, but could be entirely instrumental above about 35 nm, and the paper does not report thickness. All quantitative outputs are tested (44 automated tests), and both the agreement and the disagreements with experiment are shown live on a validation page (page 7) and in Sec. 3.
 
 ---
 
@@ -54,9 +54,9 @@ In the thin film limit, mass fractions follow from intensity ratios (Cliff Lorim
 
 $$\frac{C_A}{C_B} = k_{AB}\,\frac{I_A}{I_B} \tag{5}$$
 
-The ζ factor method [7] relates each intensity to the mass thickness and the electron dose $D_e$, and so also returns the thickness:
+The ζ factor method [7] relates each intensity to the mass thickness, the electron dose $D_e$, and (when X-ray self-absorption is significant) the Beer–Lambert path attenuation factor $A_i = (1 - e^{-\chi_i \rho t})/(\chi_i \rho t)$ with $\chi_i = (\mu/\rho)_i / \sin\theta_\mathrm{TO}$:
 
-$$\rho t = \frac{\zeta_A I_A}{C_A D_e} \tag{6}$$
+$$\rho t = \frac{\zeta_A I_A}{C_A D_e A_A} \tag{6}$$
 
 The weakness of EDS for light elements is shown with an approximate K shell fluorescence yield $\omega \approx Z^4/(a + Z^4)$, $a \approx 10^6$ (order of magnitude model, used only for the trend).
 
@@ -101,7 +101,7 @@ where $n_{X,j}$ is the occupancy of column $j$, $t/a$ the number of atoms per co
 | Spurious X rays (EDS) | uniform background | user fraction |
 | Noise | Poisson | dose |
 
-**Assumptions.** Thin, uniform specimens; kinematic (single scattering) broadening scaled down for zone axis channeling; one channeling length for all elements; K shell EELS cross sections in the dipole limit; no absorption or fluorescence correction in EDS. Sec. 4 lists where these break down.
+**Assumptions.** Thin, uniform specimens; kinematic (single scattering) broadening scaled down for zone axis channeling; one channeling length for all elements; K shell EELS cross sections in the dipole limit; optional Beer–Lambert self-absorption correction in EDS (no secondary fluorescence correction). Sec. 4 lists where these break down.
 
 ### 1.7 Variables and units
 
@@ -134,7 +134,7 @@ git clone https://github.com/elitachovsky/USC-MASC534-FA26-STEM-AnalytiX.git
 cd USC-MASC534-FA26-STEM-AnalytiX
 pip install -r requirements.txt
 streamlit run app.py          # opens http://localhost:8501
-pytest                        # runs the 39 validation tests
+pytest                        # runs the 44 validation tests
 python docs/make_figures.py   # regenerates every figure in this README
 ```
 
@@ -146,13 +146,13 @@ Beam energy, probe size and thickness are shared across pages; page 1 can send i
 
 | Page | Inputs | Outputs |
 | --- | --- | --- |
-| 1 Probe Formation | V, Cs, Cc, ΔE, source size | λ, optimum α, minimum probe; contribution of each term vs α |
-| 2 Spatial Resolution | material, E0, t, probe, EELS edge | b90, d50, EDS and EELS resolution; b90 vs t, d50 vs E |
-| 3 EDS | composition, ρ, t, current, live time, ζ per line, P/B | simulated quantification (Cliff Lorimer and ζ), thickness, MMF, MDM, MMF vs time |
-| 4 EELS | specimen and edge, t, E0, β, Δ, current, time | λ_in, t/λ, simulated edge with background fit, N_k, detection limit, σ_k vs β |
-| 5 Map Simulator | material, element, signal, t, probe, counts, artifact switches | true and simulated maps; click a pixel for its spectrum; thickness animation; A/B comparison; artifact vs thickness |
+| 1 Probe Formation | V, Cs, Cc, ΔE, source size, operating α | λ, optimum α, minimum & operating probe, quadrature breakdown table; contribution of each term vs α |
+| 2 Spatial Resolution | material, E0, t, probe, EELS edge (including plasmon) | b90, d50, EDS and EELS resolution, single-scattering validity warning; b90 vs t, d50 vs E |
+| 3 EDS | composition, ρ, t, current, live time, ζ & μ/ρ per line, θ_TO, P/B | simulated quantification (Cliff Lorimer, raw ζ, absorption-corrected ζ), A_abs, thickness, MMF, MDM, MMF & A_abs vs time/t |
+| 4 EELS | specimen and edge, t, E0, β, Δ, current, time, optional λ_in override | λ_in, t/λ, simulated edge with background fit, Poisson scattering orders P_n, N_k, detection limit, σ_k vs β |
+| 5 Map Simulator | material, element, signal, t, probe, counts, artifact switches | true and simulated maps; click a pixel for its spectrum + 1D line-scan profile; thickness animation; A/B comparison; artifact vs thickness |
 | 6 Literature and Artifacts | curated paper, or a paper's conditions and claim | verdict (artifact, inconclusive, likely real), artifact band, recommended checks; downloadable literature table |
-| 7 Validation | none | live analytical checks (Table I) and comparison with published measurements (Table II) |
+| 7 Validation | none | live analytical checks (Table I), published SrTiO3 benchmarks (Table II), breakdown regimes, and competing techniques (Table III) |
 
 Seven worked examples with expected outputs are listed in [`data/presets/example_scenarios.csv`](data/presets/example_scenarios.csv).
 
@@ -170,10 +170,10 @@ Seven worked examples with expected outputs are listed in [`data/presets/example
 app.py                     home page
 pages/                     one page per module (1 to 6) and a validation page (7)
 stemx/                     physics core: probe, scattering, eds, eels, simulator, spectra, checker, ui
-tests/                     39 validation tests
+tests/                     44 validation tests
 data/literature.csv        curated literature with checker inputs
 data/presets/              example scenarios with expected outputs
-docs/                      figures, figure script, literature review and critiques
+docs/                      figures, figure script, user guide (USER_GUIDE_EN.md), literature review and critiques
 ```
 
 ---
@@ -256,7 +256,7 @@ Ten studies are grouped by claim and artifact treatment in page 6 and in [`docs/
 1. **Channeling is parameterized, not computed.** Cross talk uses one length t_ch, calibrated to A-site data, for every column; Table II shows this overestimates Ti cross talk and underestimates Ti peak width growth. The paper checker corrects B-site predictions with a literature based factor (0.2 to 0.5), but the map simulator does not. Verdicts from the paper checker say whether artifacts *could* explain a claim, not whether a paper is wrong.
 2. **Beam broadening** uses the single scattering Eq. (3), which is meant for amorphous specimens. On a zone axis it is scaled down by fitted factors (0.08 and 0.5).
 3. **EELS cross sections** use the dipole approximation with a hydrogenic like oscillator strength; absolute values may be off by tens of percent, and only K edges are quantified. L and M edges appear only schematically in the spectrum explorer.
-4. **EDS** has no absorption or fluorescence correction, and the default ζ (250 kg m⁻² e/photon, the order of a published Ga Kα value [13]) is the same for every line. Real ζ values are instrument and line specific and can be edited.
+4. **EDS** includes optional Beer–Lambert self-absorption correction ($A_\mathrm{abs}$) via user-editable mass attenuation coefficients $(\mu/\rho)$, but does not model secondary X-ray fluorescence. The default $\zeta$ (250 kg m⁻² e/photon, the order of a published Ga Kα value [13]) is the same starting value for every line and can be edited per line.
 5. **Plural scattering** in EELS raises the background but is not deconvolved (a warning appears above t/λ = 0.5).
 6. **Material presets** are SrTiO3 and a pseudocubic LaMnO3/SrTiO3 interface; other perovskite interfaces (LaAlO3/SrTiO3, LaCrO3/SrTiO3) are approximated by this preset.
 7. **Numerical pitfall found and fixed.** Interface widths were first computed in a cell 12 unit cells wide, which truncated the cross talk tail above about 40 nm and underestimated widths by up to a factor of three. Interfaces are now simulated 80 unit cells wide, and a test checks convergence.
@@ -265,7 +265,7 @@ Ten studies are grouped by claim and artifact treatment in page 6 and in [`docs/
 
 * Replace the channeling parameterization with multislice inelastic simulation (for example abTEM), with element dependent cross talk.
 * Hartree Slater or hydrogenic generalized oscillator strength cross sections for L and M edges.
-* ζ factor absorption correction and measured ζ values for common lines.
+* Secondary X-ray fluorescence correction and measured $\zeta$ values for common lines.
 * Import of experimental spectrum images for direct comparison with simulated maps.
 
 ### 4.3 Competing techniques
@@ -295,7 +295,7 @@ STEM EELS is the only method here that combines atomic resolution with bonding i
 7. M. Watanabe and D. B. Williams, J. Microsc. **221**, 89 (2006).
 8. T. Malis, S. C. Cheng, and R. F. Egerton, J. Electron Microsc. Tech. **8**, 193 (1988).
 9. K. Iakoubovskii, K. Mitsuishi, Y. Nakayama, and K. Furuya, Microsc. Res. Tech. **71**, 626 (2008).
-10. R. F. Egerton *et al.*, "Validity of the dipole approximation in TEM-EELS studies" (source of the dipole expression; full citation to be added).
+10. R. F. Egerton, R. A. McLeod, and M. Malac, Microsc. Res. Tech. **77**, 773 (2014).
 11. M. Watanabe and R. F. Egerton, Microscopy **71**, i132 (2022).
 12. J. I. Goldstein, J. L. Costley, G. W. Lorimer, and S. J. B. Reed, in *Scanning Electron Microscopy 1977*, edited by O. Johari (IITRI, Chicago, 1977), p. 315.
 13. R. Webster, S. Chang, and R. Tilley, Microsc. Microanal. **27** (Suppl. 1), 2065 (2021).
@@ -329,5 +329,5 @@ Both members contributed equally. The project scope, physical model choices, ver
 
 Claude (Anthropic) was used to write the application code and tests, generate figures, search and summarize literature, and draft this documentation. The team checked the implemented equations, units and outputs, and the following items against primary sources:
 
-* Verified against the cited source during development: Eqs. (3) and (4) and the C values [3]; the dipole expression (11) [10]; the literature entries in `data/literature.csv`; the numbers in Table II [14, 15].
-* **To be checked by the team before submission:** the full citation of Egerton *et al.* [10]; the resolution rule Eq. (10) [1]; the Malis parameterization of λ_in [8]; the fluorescence yield approximation; the default peak to background ratio; the full author list of Oxley et al. (2007) and the details of D'Alfonso et al. (2010); the roughness labels in Nakagawa et al. (2006), whose caption and text disagree in the version examined.
+* Verified against primary sources: Eqs. (3) and (4) and the C values [3]; the dipole expression (11) [10]; the literature entries in `data/literature.csv` (including full author lists/DOIs for Oxley et al. 2007 and D'Alfonso et al. 2010); the numbers in Table II [14, 15].
+* **To be checked by the team before submission:** the resolution rule Eq. (10) [1]; the Malis parameterization of λ_in [8]; the fluorescence yield approximation; the default peak to background ratio; the roughness labels in Nakagawa et al. (2006), whose caption and text disagree in the version examined.

@@ -22,6 +22,8 @@ Effective resolution (approximate, used for comparison only):
 """
 from __future__ import annotations
 
+import math
+
 import numpy as np
 
 # Elements: (Z, A in g/mol, rho in g/cm^3). Standard handbook values.
@@ -42,6 +44,7 @@ ELEMENTS: dict[str, tuple[int, float, float]] = {
 
 # Common EELS edge onsets in eV (approximate), for reference markers.
 EDGES_EV: dict[str, float] = {
+    "Si plasmon": 16.7, "Si L2,3": 99,
     "C K": 284, "Ti L2,3": 456, "O K": 532, "Mn L2,3": 640, "Fe L2,3": 708,
     "La M4,5": 832, "Cu L2,3": 931, "Al K": 1560, "Si K": 1839, "Sr L2,3": 1940,
 }
@@ -93,3 +96,13 @@ def eels_resolution_nm(d_probe_nm: float, d50_nm, b90_nm=0.0, include_broadening
     d_eff = np.sqrt(d_probe_nm**2 + np.asarray(d50_nm, dtype=float) ** 2)
     b = np.asarray(b90_nm, dtype=float) if include_broadening else 0.0
     return eds_resolution_nm(d_eff, b)
+
+
+def single_scattering_limit_nm(Z: float, E0_keV: float) -> float:
+    """Heuristic thickness limit (nm) above which single-scattering Eq. (3) underestimates plural tails."""
+    return 100.0 * (E0_keV / 200.0) * math.sqrt(14.0 / max(Z, 1.0))
+
+
+def is_single_scattering_valid(Z: float, t_nm: float, E0_keV: float) -> bool:
+    """Return True if thickness t_nm is within the kinematic single-scattering regime."""
+    return float(t_nm) <= single_scattering_limit_nm(Z, E0_keV)

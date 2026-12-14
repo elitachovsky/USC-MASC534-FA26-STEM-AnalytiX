@@ -70,6 +70,6 @@ The checker returns "inconclusive": the claim lies inside the 3.1 to 14.3 Å ban
 5. S. R. Spurgeon, Y. Du, and S. A. Chambers, Microsc. Microanal. **23**, 513 (2017).
 6. B. D. Forbes, A. J. D'Alfonso, R. E. A. Williams, R. Srinivasan, H. L. Fraser, D. W. McComb, B. Freitag, D. O. Klenov, and L. J. Allen, Phys. Rev. B **86**, 024108 (2012).
 7. G. Kothleitner, M. J. Neish, N. R. Lugg, S. D. Findlay, W. Grogger, F. Hofer, and L. J. Allen, Phys. Rev. Lett. **112**, 085501 (2014).
-8. M. P. Oxley et al., Phys. Rev. B **76**, 064303 (2007). (Full author list to be added.)
-9. K. Kimoto, T. Asaka, T. Nagai, M. Saito, Y. Matsui, and K. Ishizuka, Nature **450**, 702 (2007).
-10. A. J. D'Alfonso, B. Freitag, D. Klenov, and L. J. Allen, Phys. Rev. B **81**, 100101 (2010).
+8. M. P. Oxley, M. Varela, T. J. Pennycook, K. van Benthem, S. D. Findlay, A. J. D'Alfonso, L. J. Allen, and S. J. Pennycook, Phys. Rev. B **76**, 064303 (2007), doi:10.1103/PhysRevB.76.064303.
+9. K. Kimoto, T. Asaka, T. Nagai, M. Saito, Y. Matsui, and K. Ishizuka, Nature **450**, 702 (2007), doi:10.1038/nature06352.
+10. A. J. D'Alfonso, B. Freitag, D. Klenov, and L. J. Allen, Phys. Rev. B **81**, 100101(R) (2010), doi:10.1103/PhysRevB.81.100101.

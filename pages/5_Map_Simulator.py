@@ -181,6 +181,30 @@ def map_view():
     st.caption("Spectra are schematic: simplified edge and line shapes that show which signals are present and "
                "how strong, not for fitting.")
 
+    pf = go.Figure()
+    if not is_sto:
+        x_sim, y_sim = sim.interface_profile(lat, img, 0.2, kind)
+        x_nf, y_nf = sim.interface_profile(lat, cmap(element, conditions(noise=False)), 0.2, kind)
+        x_tr, y_tr = sim.interface_profile(lat, sim.column_map(lat, element, 0.2, t), 0.2, kind)
+        y_sim_n = y_sim / max(float(y_nf.max()), 1e-9)
+        y_nf_n = y_nf / max(float(y_nf.max()), 1e-9)
+        y_tr_n = y_tr / max(float(y_tr.max()), 1e-9)
+        pf.add_trace(go.Scatter(x=x_tr, y=y_tr_n, name="Ground truth (column occupancy)", line=dict(color="black", dash="dot", width=2)))
+        pf.add_trace(go.Scatter(x=x_nf, y=y_nf_n, name=f"Simulated {signal} (noise-free)", line=dict(color="#1f77b4", width=2.5)))
+        pf.add_trace(go.Scatter(x=x_sim, y=y_sim_n, name=f"Simulated {signal} (with noise)", mode="lines+markers", line=dict(color="#d62728", width=1.5), marker=dict(size=5)))
+        pf.update_layout(title=f"1D {kind}-site plane profile across interface (apparent width = {fmt(metric_value(cmap(element, conditions(noise=False))))})",
+                         xaxis_title="Position x (Å)", yaxis_title="Normalized column signal", template="simple_white", height=290)
+    else:
+        row_y = int(round((0.5 * lat.a if kind == "B" else 0.0) / 0.2)) % shown.shape[0]
+        xs = np.arange(shown.shape[1]) * 0.2
+        prof_sim = shown[row_y, :]
+        prof_nf = show(cmap(element, conditions(noise=False)))[row_y, :]
+        pf.add_trace(go.Scatter(x=xs, y=prof_nf, name=f"{signal} noise-free", line=dict(color="#1f77b4", width=2.5)))
+        pf.add_trace(go.Scatter(x=xs, y=prof_sim, name=f"{signal} with noise", line=dict(color="#d62728", width=1.2)))
+        pf.update_layout(title=f"1D line-scan along {kind}-column row (y = {row_y * 0.2:.1f} Å)",
+                         xaxis_title="x (Å)", yaxis_title="Counts per pixel", template="simple_white", height=270)
+    st.plotly_chart(pf, width="stretch")
+
 
 if view == VIEWS[0]:
     map_view()
