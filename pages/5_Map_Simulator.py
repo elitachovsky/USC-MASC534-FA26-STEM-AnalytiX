@@ -119,8 +119,9 @@ m = st.columns(4)
 m[0].metric("Cross talk fraction", f"{sim.crosstalk_fraction(t, t_ch) if use_ch else 0:.2f}")
 m[1].metric("b90 (Eq. 3)", f"{c.b90_nm * 10:.1f} Å")
 m[2].metric(f"d50 at {element} edge (Eq. 4)", f"{c.deloc_fwhm:.2f} Å" if signal == "EELS" else "n/a (EDS)")
-m[3].metric(METRIC_LABEL, fmt(metric_value(img)), None if is_sto else f"true {true_metric:.1f} Å",
-            delta_color="off")
+m[3].metric(METRIC_LABEL, fmt(metric_value(cmap(element, conditions(noise=False)))),
+            None if is_sto else f"true {true_metric:.1f} Å",
+            delta_color="off", help="Computed on the noise free map, so it reflects the artifacts, not counting noise.")
 
 VIEWS = ["Map and spectrum", "Animate thickness", "Compare A / B", "Thickness sweep"]
 view = st.segmented_control("View", VIEWS, default=VIEWS[0], key="view") or VIEWS[0]
