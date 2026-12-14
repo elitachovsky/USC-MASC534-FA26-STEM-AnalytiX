@@ -56,3 +56,23 @@ def test_literature_file_complete():
     for _, r in checkable.iterrows():
         assert r.check_preset in sim.PRESETS and r.check_element in sim.ELEMENTS[r.check_preset]
         float(r.check_claim), float(r.check_t_lo), float(r.check_t_hi)
+
+
+def test_interface_width_growth_matches_spurgeon_2017():
+    # La width growth from 28 to 75 nm measured as about 1.8 nm; accept 1.2 to 2.4 nm
+    lat = sim.build_lattice("LaMnO3 / SrTiO3 interface [001]", nx=sim.INTERFACE_NX, ny=2)
+    w = []
+    for t in (28, 75):
+        x, y = sim.interface_profile(lat, sim.simulate_map(lat, "La", _cond(t)), 0.2, "A")
+        w.append(sim.width_10_90(x, y))
+    assert 12 < w[1] - w[0] < 24
+
+
+def test_interface_width_converged_in_cell_size():
+    # the simulated cell must be wide enough not to truncate the cross talk tail
+    w = []
+    for nx in (sim.INTERFACE_NX, sim.INTERFACE_NX + 16):
+        lat = sim.build_lattice("LaMnO3 / SrTiO3 interface [001]", nx=nx, ny=2)
+        x, y = sim.interface_profile(lat, sim.simulate_map(lat, "La", _cond(60)), 0.2, "A")
+        w.append(sim.width_10_90(x, y))
+    assert abs(w[1] - w[0]) / w[0] < 0.03

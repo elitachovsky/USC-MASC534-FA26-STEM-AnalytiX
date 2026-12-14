@@ -57,13 +57,13 @@ def conditions(sig=signal, tt=t, pr=probe, ch=use_ch, noise=use_noise, el=elemen
                           use_deloc=use_deloc, use_channeling=ch, use_spurious=use_sp, use_noise=noise)
 
 
-nx = 6 if is_sto else 12
+nx = 6 if is_sto else sim.INTERFACE_NX
 lat = sim.build_lattice(preset, nx=nx, ny=4, interface_width_uc=w_true)
 
 
 @st.cache_data(max_entries=2000, show_spinner=False)
 def _cached_map(preset_, w_true_, element_, cond_items, rng):
-    lat_ = sim.build_lattice(preset_, nx=6 if preset_.startswith("SrTiO3") else 12, ny=4,
+    lat_ = sim.build_lattice(preset_, nx=6 if preset_.startswith("SrTiO3") else sim.INTERFACE_NX, ny=4,
                              interface_width_uc=w_true_)
     return sim.simulate_map(lat_, element_, sim.Conditions(**dict(cond_items)), rng=rng)
 
@@ -86,11 +86,12 @@ def show(a):
 
 
 def crop(a):
-    """Interface preset: the periodic edge is a second interface, so show the central half."""
+    """Interface preset: show the central 12 unit cells around the interface (the simulated cell is
+    much wider so the cross talk tail is not truncated, and its periodic edge is a second interface)."""
     if is_sto:
         return a
-    W = a.shape[1]
-    return a[:, W // 4: 3 * W // 4]
+    W, half = a.shape[1], int(round(6 * lat.a / 0.2))
+    return a[:, W // 2 - half: W // 2 + half]
 
 
 def metric_value(img):

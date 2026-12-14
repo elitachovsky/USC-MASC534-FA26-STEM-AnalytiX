@@ -48,7 +48,7 @@ def _metric(lat, preset, element, img):
 
 def artifact_band(preset, element, signal, t_lo, t_hi, probe_A, E0_keV, t_ch_values=T_CH_RANGE):
     """Artifact only metric for every (thickness, t_ch) pair, plus the no channeling floor."""
-    nx = 6 if preset.startswith("SrTiO3") else 12
+    nx = 6 if preset.startswith("SrTiO3") else sim.INTERFACE_NX
     lat = sim.build_lattice(preset, nx=nx, ny=2, interface_width_uc=0.0)
     d50 = float(delocalization_d50_nm(EDGE_EV[element], min(E0_keV, 200))) * 10
     rows, floors = [], []

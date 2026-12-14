@@ -23,7 +23,11 @@ Effective point spread function (PSF), each part switchable:
                      code (for example abTEM) is needed to compute it properly.
                      The transferred part is spread with a Gaussian whose
                      FWHM is the larger of the nearest neighbor column
-                     distance and the beam broadening b90 (Eq. 3) at mid thickness.
+                     distance and 0.5 x b90 (Eq. 3) at mid thickness. The
+                     factor 0.5 reproduces the measured growth of the La
+                     interface width from 28 to 75 nm (about 1.8 nm, Spurgeon
+                     et al. 2017): the amorphous b90 overstates spreading in a
+                     crystal on a zone axis.
     column spread    on zone axis the beam stays mostly on its column but still
                      spreads slightly around it as it propagates; modeled as a
                      Gaussian of FWHM f_col x b90(t), with f_col = 0.08 calibrated
@@ -56,6 +60,10 @@ LMO_SITES = {"A": "La", "B": "Mn"}
 STO_SITES = {"A": "Sr", "B": "Ti"}
 
 PRESETS = ["SrTiO3 [001]", "LaMnO3 / SrTiO3 interface [001]"]
+# Interface simulations need a wide cell: the cross talk tail grows with b90 (about 3 nm at 60 nm
+# thickness) and a narrow cell truncates it, underestimating the apparent width. Widths converge
+# (within about 1%) for 48 or more unit cells up to 60 nm; 80 cells are used (13 ms per map).
+INTERFACE_NX = 80
 ELEMENTS = {"SrTiO3 [001]": ["Sr", "Ti", "O"],
             "LaMnO3 / SrTiO3 interface [001]": ["La", "Sr", "Mn", "Ti", "O"]}
 
@@ -119,6 +127,8 @@ class Conditions:
     b90_nm: float = 0.5             # beam broadening at full thickness, nm
     t_ch_nm: float = 50.0           # channeling length (reproduces ~75% Sr cross talk at 50 nm, Spurgeon et al. 2017)
     col_spread_frac: float = 0.08   # on-column spread as a fraction of b90 (calibrated, Lu et al. 2014)
+    xt_spread_frac: float = 0.5     # cross talk spread as a fraction of mid-thickness b90; 0.5 reproduces the
+                                    # ~1.8 nm La width growth from 28 to 75 nm (Spurgeon et al. 2017)
     spurious_frac: float = 0.05     # EDS only
     counts_per_atom: float = 2.0    # expected signal counts per atom under the probe
     use_probe: bool = True
@@ -167,7 +177,7 @@ def simulate_map(lat: Lattice, element: str, c: Conditions, rng=None) -> np.ndar
     if c.use_channeling:
         local = local * _gauss_kernel_ft(truth.shape, c.pixel, c.col_spread_frac * c.b90_nm * 10)
         f = crosstalk_fraction(c.t_nm, c.t_ch_nm)
-        spread = max(lat.nn_distance(), 10 * c.b90_nm / 2 ** 1.5)  # b90 at mid thickness ~ b90 (1/2)^1.5
+        spread = max(lat.nn_distance(), c.xt_spread_frac * 10 * c.b90_nm / 2 ** 1.5)  # b90 at mid thickness ~ b90 (1/2)^1.5
         K = (1 - f) * local + f * local * _gauss_kernel_ft(truth.shape, c.pixel, 2 * spread)
     else:
         K = local

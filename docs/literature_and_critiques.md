@@ -20,7 +20,7 @@ This document supports Module 6 of STEM-AnalytiX. It (1) groups published atomic
 
 ## 2. Comparison of the simulator with published measurements
 
-The channeling model has two free parameters: the channeling length t_ch, which sets the fraction of signal transferred to neighboring columns, and the on column spread, a fraction of the single scattering broadening b90. They were set using the measurements below (SrTiO3 [001], EDS, 200 kV).
+The channeling model has three parameters: the channeling length t_ch (fraction of signal transferred to neighboring columns), the on column spread (0.08 b90), and the width of the transferred signal (0.5 of the mid thickness b90). The amorphous b90 of Eq. (3) overstates spreading in a crystal on a zone axis, which is why both spread factors are below one. They were set using the measurements below (SrTiO3 [001], EDS, 200 kV).
 
 | Quantity | Published | Model | Agreement |
 | --- | --- | --- | --- |
@@ -28,8 +28,11 @@ The channeling model has two free parameters: the channeling length t_ch, which 
 | Ti K column FWHM, 51 nm [4] | 0.37 nm | 0.21 to 0.22 nm | Too narrow; widens with thickness, but less than measured |
 | Sr L between column background at 50 nm [5] | about 75% | 75% (t_ch = 50 nm) | Matches (used to set t_ch) |
 | Ti K between column background at 50 nm [5] | below 50% | 71% | Too high |
+| Growth of apparent La interface width, 28 to 75 nm [5] | about 1.8 nm, nearly fourfold | 1.7 nm, about sixfold | Absolute growth matches (used to set the cross talk spread); relative growth too large because the model's thin specimen width is narrower |
 
 **Interpretation.** One channeling length for every element cannot reproduce both datasets. The measurements show heavier A site columns (Sr, La) losing more signal to their neighbors than Ti columns do [5], which the model does not include. The two studies also used different probes (below 1.8 Å at 18.1 mrad [4]; about 1 Å at 27.5 mrad [5]) and different definitions of width and background. The model is therefore calibrated to the heavier A site signal, where artifacts are largest, and it overestimates cross talk for Ti. The paper checker tests t_ch = 30, 50 and 100 nm to span this uncertainty.
+
+**A numerical pitfall found during validation.** Interface widths were initially computed in a cell 12 unit cells wide. Above about 40 nm the cross talk tail is several nanometres wide and was truncated by the cell, so widths were underestimated (at 60 nm, 10.7 Å in a 12 cell versus 29.9 Å in a 48 cell, before the spread calibration). Interfaces are now simulated 80 unit cells wide, and a test checks that widths change by less than 3% when the cell is enlarged.
 
 ## 3. Case critiques
 
@@ -39,17 +42,24 @@ Neither paper reports specimen thickness, so both checks assume a plausible rang
 
 **Claim.** The B site interface is sharp to about 1 unit cell, while A site interdiffusion extends at least 2 to 3 unit cells (100 kV, probe about 1 Å, EELS).
 
-**Check.** Taking the A site width as 2.5 unit cells (9.8 Å), the artifact only prediction for La at 10 to 40 nm is 3.1 to 8.8 Å, and the checker returns "likely real". The B site claim (about 3.9 Å) lies inside the same band, close to the 3.1 Å artifact free floor, which is consistent with a sharp B site interface.
+**Check.** Taking the A site width as 2.5 unit cells (9.8 Å), the artifact only prediction for La at 100 kV is:
 
-**Comment.** The "likely real" result for the A site should not be accepted at face value. The simulator applies the same channeling to every element, whereas Spurgeon et al. [5] found A site artifact broadening 2 to 3 times larger than B site broadening at an abrupt interface. Scaling the A site band by that factor would bring the claim inside it. The reported pattern (broad A site, sharp B site) is the signature that this artifact produces, and the paper does not report thickness. The claim would be strengthened by (1) the specimen thickness from EELS log ratio, (2) a thickness series showing the A site width does not grow with t, and (3) a multislice simulation of the abrupt interface at the same conditions, as done in [5]. The magnetic and spectroscopic conclusions of [3] rest mainly on X ray absorption, so this comment concerns only the reported intermixing widths.
+| Thickness | t_ch = 30 nm | t_ch = 50 nm | t_ch = 100 nm |
+| --- | --- | --- | --- |
+| 10 nm | 3.2 Å | 3.2 Å | 3.1 Å |
+| 40 nm | 14.3 Å | 11.2 Å | 7.5 Å |
+
+The checker returns "inconclusive": the claim lies inside the 3.1 to 14.3 Å band. The verdict depends almost entirely on thickness. Artifacts stay below 4 Å up to about 25 nm, so in a thin specimen a 9.8 Å width would be real; they reach the claim at about 33 to 38 nm (channeling length 30 to 50 nm) and exceed it at 40 nm. The low beam energy matters here, since b90 scales roughly as 1/E0, so spreading at 100 kV is about twice that at 200 kV.
+
+**Comment.** The reported pattern (broad A site, sharp B site) is also the signature of the artifact. Spurgeon et al. [5] found A site artifact broadening 2 to 3 times larger than B site broadening at an abrupt interface, and the simulator, which applies the same channeling to every element, does not capture that difference. Because the paper does not report thickness, the A site intermixing width cannot be separated from instrumental broadening. The claim would be strengthened by (1) the specimen thickness from EELS log ratio, (2) a thickness series showing the A site width does not grow with t, and (3) a multislice simulation of the abrupt interface at the same conditions, as done in [5]. The magnetic and spectroscopic conclusions of [3] rest mainly on X ray absorption, so this comment concerns only the reported intermixing widths.
 
 ### 3.2 Nakagawa et al. 2006, LaAlO3/SrTiO3 [1]
 
 **Claim.** The n type AlO2/LaO/TiO2 interface is about twice as rough as the p type AlO2/SrO/TiO2 interface, with error function roughness of 1.90 and 0.77 unit cells (200 kV, probe 0.2 nm, EELS).
 
-**Check.** Taking the fitted roughness as the standard deviation of an error function, the 10 to 90% widths are 2.563 x 1.90 x 3.905 Å = 19.0 Å (n type) and 7.7 Å (p type). The artifact only band for La at 10 to 40 nm with a 2 Å probe is 3.2 to 10.3 Å. The n type width is nearly twice the largest artifact prediction ("likely real"); the p type width lies inside the band ("inconclusive").
+**Check.** Taking the fitted roughness as the standard deviation of an error function, the 10 to 90% widths are 2.563 x 1.90 x 3.905 Å = 19.0 Å (n type) and 7.7 Å (p type). The artifact only band for La at 200 kV with a 2 Å probe is 3.2 Å at 10 nm and 3.7 to 8.0 Å at 40 nm. The n type width is more than twice the largest artifact prediction ("likely real"); the p type width lies inside the band, near its upper end ("inconclusive").
 
-**Comment.** The main conclusion, that the n type interface is rougher, appears robust: the n type width exceeds every artifact estimate, and if both interfaces were imaged in specimens of similar thickness, thickness related artifacts would affect both alike and could not create the difference. The absolute p type roughness, however, could be largely instrumental: the authors subtract the probe size but do not discuss beam broadening or channeling, and the A site caution above also applies. Reporting thickness and the uncorrected widths would let readers judge how much of the 0.77 unit cell roughness is chemical. One assumption here should be checked against the original figure: the caption labels for the two roughness values conflict with the text in the version examined.
+**Comment.** The main conclusion, that the n type interface is rougher, appears robust: the n type width exceeds every artifact estimate for thicknesses up to 40 nm, and if both interfaces were imaged in specimens of similar thickness, thickness related artifacts would affect both alike and could not create the difference. The absolute p type roughness, however, could be largely instrumental: the authors subtract the probe size but do not discuss beam broadening or channeling, and the A site caution above also applies. Reporting thickness and the uncorrected widths would let readers judge how much of the 0.77 unit cell roughness is chemical. One assumption here should be checked against the original figure: the caption labels for the two roughness values conflict with the text in the version examined.
 
 ## References
 
