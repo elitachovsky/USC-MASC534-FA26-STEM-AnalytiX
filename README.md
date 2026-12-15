@@ -8,7 +8,7 @@
 | Haixin Zhou | [Haixin-zx](https://github.com/Haixin-zx) |
 
 **Live app:** https://usc-masc534-fa26-stem-analytix-vwpsnaaqjrbyhwkjnfkob4.streamlit.app
-**Walkthrough video:** TODO (add link)
+**Walkthrough video:** https://youtu.be/zL4XHthylBo and https://youtu.be/wAHQKe8pt_A
 
 ---
 
